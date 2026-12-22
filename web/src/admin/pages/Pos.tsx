@@ -1,0 +1,225 @@
+import { FormEvent, useEffect, useState } from "react";
+import { api } from "../api/client";
+
+interface Location { id: string; name: string }
+interface Product { id: string; name: string; sku: string; barcode?: string | null; price: string }
+interface CartItem { product: Product; quantity: number }
+interface SaleItem { id: string; quantity: number; unitPrice: string; product: Product }
+interface Sale {
+  id: string;
+  total: string;
+  paymentMethod: string;
+  status: string;
+  createdAt: string;
+  items: SaleItem[];
+}
+
+export default function Pos() {
+  const [locations, setLocations] = useState<Location[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [locationId, setLocationId] = useState("");
+  const [barcodeInput, setBarcodeInput] = useState("");
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [discount, setDiscount] = useState("0");
+  const [tax, setTax] = useState("0");
+  const [paymentMethod, setPaymentMethod] = useState("CASH");
+  const [error, setError] = useState("");
+  const [lastReceipt, setLastReceipt] = useState<Sale | null>(null);
+  const [sales, setSales] = useState<Sale[]>([]);
+
+  useEffect(() => {
+    api.get("/locations").then((res) => {
+      setLocations(res.data);
+      if (res.data[0]) setLocationId(res.data[0].id);
+    });
+    api.get("/products").then((res) => setProducts(res.data));
+    loadSales();
+  }, []);
+
+  const loadSales = () => api.get("/sales").then((res) => setSales(res.data));
+
+  const addBySearch = (e: FormEvent) => {
+    e.preventDefault();
+    const term = barcodeInput.trim().toLowerCase();
+    if (!term) return;
+    const match = products.find((p) => p.barcode === barcodeInput.trim() || p.sku.toLowerCase() === term || p.name.toLowerCase().includes(term));
+    if (!match) {
+      setError(`No product matches "${barcodeInput}"`);
+      return;
+    }
+    addToCart(match);
+    setBarcodeInput("");
+    setError("");
+  };
+
+  const addToCart = (product: Product) => {
+    setCart((prev) => {
+      const existing = prev.find((c) => c.product.id === product.id);
+      if (existing) {
+        return prev.map((c) => (c.product.id === product.id ? { ...c, quantity: c.quantity + 1 } : c));
+      }
+      return [...prev, { product, quantity: 1 }];
+    });
+  };
+
+  const updateQty = (productId: string, quantity: number) => {
+    if (quantity <= 0) {
+      setCart((prev) => prev.filter((c) => c.product.id !== productId));
+    } else {
+      setCart((prev) => prev.map((c) => (c.product.id === productId ? { ...c, quantity } : c)));
+    }
+  };
+
+  const subtotal = cart.reduce((sum, c) => sum + Number(c.product.price) * c.quantity, 0);
+  const total = Math.max(0, subtotal - Number(discount || 0) + Number(tax || 0));
+
+  const checkout = async () => {
+    setError("");
+    try {
+      const { data } = await api.post("/sales", {
+        locationId,
+        paymentMethod,
+        discount: Number(discount || 0),
+        tax: Number(tax || 0),
+        items: cart.map((c) => ({ productId: c.product.id, quantity: c.quantity })),
+      });
+      setLastReceipt(data);
+      setCart([]);
+      setDiscount("0");
+      setTax("0");
+      loadSales();
+    } catch (err: any) {
+      setError(err.response?.data?.error ?? "Checkout failed");
+    }
+  };
+
+  const returnSale = async (id: string) => {
+    if (!confirm("Return this entire sale?")) return;
+    await api.post(`/sales/${id}/return`);
+    loadSales();
+  };
+
+  return (
+    <div>
+      <h2>Point of Sale</h2>
+      <div className="pos-grid">
+        <div>
+          <div className="inline card">
+            <select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>{l.name}</option>
+              ))}
+            </select>
+            <form className="inline" onSubmit={addBySearch} style={{ margin: 0 }}>
+              <input placeholder="Scan barcode or search name/SKU" value={barcodeInput} onChange={(e) => setBarcodeInput(e.target.value)} autoFocus />
+              <button type="submit">Add</button>
+            </form>
+          </div>
+
+          <div className="card" style={{ marginTop: "1rem" }}>
+            <h3>Catalog</h3>
+            <table>
+              <tbody>
+                {products.map((p) => (
+                  <tr key={p.id}>
+                    <td>{p.name}</td>
+                    <td>{p.sku}</td>
+                    <td>${Number(p.price).toFixed(2)}</td>
+                    <td>
+                      <button className="secondary" onClick={() => addToCart(p)}>Add</button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div>
+          <div className="card">
+            <h3>Cart</h3>
+            <ul className="pos-cart" style={{ listStyle: "none", padding: 0 }}>
+              {cart.map((c) => (
+                <li key={c.product.id}>
+                  <span>{c.product.name}</span>
+                  <span>
+                    <input
+                      type="number"
+                      value={c.quantity}
+                      onChange={(e) => updateQty(c.product.id, Number(e.target.value))}
+                      style={{ width: 50 }}
+                    />
+                    {" × $"}{Number(c.product.price).toFixed(2)}
+                  </span>
+                </li>
+              ))}
+              {cart.length === 0 && <li>Cart is empty</li>}
+            </ul>
+
+            <div className="inline" style={{ marginTop: "0.5rem" }}>
+              <label>Discount <input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} style={{ width: 80 }} /></label>
+              <label>Tax <input type="number" value={tax} onChange={(e) => setTax(e.target.value)} style={{ width: 80 }} /></label>
+            </div>
+            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} style={{ marginTop: "0.5rem", width: "100%" }}>
+              <option value="CASH">Cash</option>
+              <option value="CARD">Card</option>
+              <option value="MOBILE">Mobile</option>
+              <option value="CREDIT">Credit</option>
+            </select>
+
+            <p style={{ fontWeight: 700, fontSize: "1.1rem" }}>Total: ${total.toFixed(2)}</p>
+            {error && <p className="error-text">{error}</p>}
+            <button type="button" style={{ width: "100%" }} disabled={cart.length === 0 || !locationId} onClick={checkout}>
+              Charge ${total.toFixed(2)}
+            </button>
+          </div>
+
+          {lastReceipt && (
+            <div className="card" style={{ marginTop: "1rem" }}>
+              <h3>Receipt</h3>
+              <p>Sale #{lastReceipt.id.slice(0, 8)} — {lastReceipt.paymentMethod}</p>
+              <ul>
+                {lastReceipt.items.map((i) => (
+                  <li key={i.id}>{i.product.name} × {i.quantity} = ${(Number(i.unitPrice) * i.quantity).toFixed(2)}</li>
+                ))}
+              </ul>
+              <p style={{ fontWeight: 700 }}>Total: ${Number(lastReceipt.total).toFixed(2)}</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="card" style={{ marginTop: "1.5rem" }}>
+        <h3>Recent Sales</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Items</th>
+              <th>Total</th>
+              <th>Payment</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {sales.map((s) => (
+              <tr key={s.id}>
+                <td>{new Date(s.createdAt).toLocaleString()}</td>
+                <td>{s.items.length}</td>
+                <td>${Number(s.total).toFixed(2)}</td>
+                <td>{s.paymentMethod}</td>
+                <td>{s.status}</td>
+                <td>
+                  {s.status === "COMPLETED" && (
+                    <button className="secondary" onClick={() => returnSale(s.id)}>Return</button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,277 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  MANAGER
+  CASHIER
+  WEBSITE_MANAGER
+}
+
+enum LocationType {
+  WAREHOUSE
+  STORE
+}
+
+enum MovementType {
+  RECEIVE
+  SALE
+  ADJUSTMENT
+  RETURN
+}
+
+enum PaymentMethod {
+  CASH
+  CARD
+  MOBILE
+  CREDIT
+}
+
+enum SaleStatus {
+  COMPLETED
+  RETURNED
+  PARTIALLY_RETURNED
+}
+
+enum OrderStatus {
+  PENDING
+  FULFILLED
+  CANCELLED
+}
+
+enum OrderPaymentMethod {
+  COD
+  ESEWA
+  BANK_TRANSFER
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+}
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         Role     @default(CASHIER)
+  createdAt    DateTime @default(now())
+
+  sales           Sale[]
+  stockMovements  StockMovement[]
+  expenses        Expense[]
+}
+
+model Category {
+  id       String     @id @default(uuid())
+  name     String
+  parentId String?
+  parent   Category?  @relation("CategoryToSubcategory", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryToSubcategory")
+  products Product[]
+
+  @@unique([name, parentId])
+}
+
+model Supplier {
+  id            String    @id @default(uuid())
+  name          String
+  contactName   String?
+  email         String?
+  phone         String?
+  leadTimeDays  Int?
+  notes         String?
+  createdAt     DateTime  @default(now())
+  products      Product[]
+}
+
+model Location {
+  id                 String         @id @default(uuid())
+  name               String         @unique
+  type               LocationType   @default(STORE)
+  isOnlineFulfillment Boolean       @default(false)
+  createdAt          DateTime       @default(now())
+  stock              Stock[]
+  batches            Batch[]
+  stockMovements     StockMovement[]
+  sales              Sale[]
+  orders             Order[]
+}
+
+model Product {
+  id            String    @id @default(uuid())
+  sku           String    @unique
+  barcode       String?   @unique
+  name          String
+  description   String?
+  price         Decimal   @db.Decimal(10, 2)
+  cost          Decimal   @db.Decimal(10, 2)
+  categoryId    String?
+  category      Category? @relation(fields: [categoryId], references: [id])
+  supplierId    String?
+  supplier      Supplier? @relation(fields: [supplierId], references: [id])
+  reorderPoint  Int       @default(0)
+  minStock      Int       @default(0)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  stock          Stock[]
+  batches        Batch[]
+  stockMovements StockMovement[]
+  saleItems      SaleItem[]
+  images         ProductImage[]
+  reviews        Review[]
+  orderItems     OrderItem[]
+}
+
+model ProductImage {
+  id        String   @id @default(uuid())
+  productId String
+  product   Product  @relation(fields: [productId], references: [id])
+  url       String
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Review {
+  id           String   @id @default(uuid())
+  productId    String
+  product      Product  @relation(fields: [productId], references: [id])
+  customerName String
+  rating       Int
+  comment      String?
+  createdAt    DateTime @default(now())
+
+  @@index([productId])
+}
+
+model Batch {
+  id         String    @id @default(uuid())
+  productId  String
+  product    Product   @relation(fields: [productId], references: [id])
+  locationId String
+  location   Location  @relation(fields: [locationId], references: [id])
+  lotNumber  String
+  expiryDate DateTime?
+  quantity   Int       @default(0)
+  createdAt  DateTime  @default(now())
+
+  @@index([productId, locationId])
+}
+
+model Stock {
+  id         String   @id @default(uuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id])
+  locationId String
+  location   Location @relation(fields: [locationId], references: [id])
+  quantity   Int      @default(0)
+  updatedAt  DateTime @updatedAt
+
+  @@unique([productId, locationId])
+}
+
+model StockMovement {
+  id         String       @id @default(uuid())
+  productId  String
+  product    Product      @relation(fields: [productId], references: [id])
+  locationId String
+  location   Location     @relation(fields: [locationId], references: [id])
+  type       MovementType
+  quantity   Int
+  reason     String?
+  createdAt  DateTime     @default(now())
+  createdById String?
+  createdBy  User?        @relation(fields: [createdById], references: [id])
+
+  @@index([productId, locationId])
+}
+
+model Sale {
+  id            String        @id @default(uuid())
+  locationId    String
+  location      Location      @relation(fields: [locationId], references: [id])
+  cashierId     String
+  cashier       User          @relation(fields: [cashierId], references: [id])
+  customerName  String?
+  subtotal      Decimal       @db.Decimal(10, 2)
+  discount      Decimal       @db.Decimal(10, 2) @default(0)
+  tax           Decimal       @db.Decimal(10, 2) @default(0)
+  total         Decimal       @db.Decimal(10, 2)
+  paymentMethod PaymentMethod
+  status        SaleStatus    @default(COMPLETED)
+  createdAt     DateTime      @default(now())
+
+  items SaleItem[]
+}
+
+model SaleItem {
+  id         String  @id @default(uuid())
+  saleId     String
+  sale       Sale    @relation(fields: [saleId], references: [id])
+  productId  String
+  product    Product @relation(fields: [productId], references: [id])
+  quantity   Int
+  unitPrice  Decimal @db.Decimal(10, 2)
+  lineTotal  Decimal @db.Decimal(10, 2)
+}
+
+model Order {
+  id              String             @id @default(uuid())
+  orderNumber     String             @unique
+  transactionUuid String             @unique
+  locationId      String
+  location        Location           @relation(fields: [locationId], references: [id])
+  customerName    String
+  email           String
+  phone           String?
+  shippingAddress String
+  subtotal        Decimal            @db.Decimal(10, 2)
+  total           Decimal            @db.Decimal(10, 2)
+  paymentMethod   OrderPaymentMethod @default(COD)
+  paymentStatus   PaymentStatus      @default(PENDING)
+  esewaRefId      String?
+  status          OrderStatus        @default(PENDING)
+  createdAt       DateTime           @default(now())
+
+  items OrderItem[]
+}
+
+model OrderItem {
+  id        String  @id @default(uuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id])
+  productId String
+  product   Product @relation(fields: [productId], references: [id])
+  quantity  Int
+  unitPrice Decimal @db.Decimal(10, 2)
+  lineTotal Decimal @db.Decimal(10, 2)
+}
+
+model ExpenseCategory {
+  id       String    @id @default(uuid())
+  name     String    @unique
+  expenses Expense[]
+}
+
+model Expense {
+  id          String          @id @default(uuid())
+  categoryId  String
+  category    ExpenseCategory @relation(fields: [categoryId], references: [id])
+  description String
+  amount      Decimal         @db.Decimal(10, 2)
+  date        DateTime        @default(now())
+  createdById String?
+  createdBy   User?           @relation(fields: [createdById], references: [id])
+}

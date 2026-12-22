@@ -1,0 +1,51 @@
+import { Link, useNavigate } from "react-router-dom";
+import { useCart } from "../context/CartContext";
+
+export default function Cart() {
+  const { items, updateQuantity, removeItem, subtotal } = useCart();
+  const navigate = useNavigate();
+
+  if (items.length === 0) {
+    return (
+      <div>
+        <h1>Your Cart</h1>
+        <p>Your cart is empty. <Link to="/">Continue shopping</Link>.</p>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      <h1>Your Cart</h1>
+      <div className="card">
+        {items.map((item) => (
+          <div className="cart-row" key={item.productId}>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <img src={item.imageUrl ?? "https://placehold.co/60x60?text=No+Image"} alt="" style={{ width: 50, height: 50, objectFit: "cover", borderRadius: 6 }} />
+              <div>
+                <div>{item.name}</div>
+                <small>${item.price.toFixed(2)} each</small>
+              </div>
+            </div>
+            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+              <input
+                type="number"
+                min={1}
+                value={item.quantity}
+                onChange={(e) => updateQuantity(item.productId, Number(e.target.value))}
+              />
+              <strong>${(item.price * item.quantity).toFixed(2)}</strong>
+              <button className="danger" onClick={() => removeItem(item.productId)}>Remove</button>
+            </div>
+          </div>
+        ))}
+        <p style={{ textAlign: "right", fontSize: "1.1rem", marginTop: "1rem" }}>
+          Subtotal: <strong>${subtotal.toFixed(2)}</strong>
+        </p>
+        <div style={{ textAlign: "right" }}>
+          <button onClick={() => navigate("/checkout")}>Proceed to Checkout</button>
+        </div>
+      </div>
+    </div>
+  );
+}

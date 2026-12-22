@@ -1,0 +1,294 @@
+import { Router } from "express";
+import { z } from "zod";
+import { MovementType, OrderPaymentMethod, OrderStatus, PaymentStatus } from "@prisma/client";
+import { prisma } from "../../lib/prisma";
+import { validateBody } from "../../utils/validate";
+import { badRequest, notFound } from "../../utils/errors";
+import { computeStockStatus, generateOrderNumber, generateTransactionUuid } from "../../utils/stock";
+import { amountsMatch, buildEsewaPayment, checkEsewaStatus, verifyEsewaCallback } from "../payments/esewa";
+import { cancelAndRestock } from "../orders/orders.service";
+
+export const publicRouter = Router();
+
+publicRouter.get("/categories", async (_req, res, next) => {
+  try {
+    const categories = await prisma.category.findMany({ orderBy: { name: "asc" } });
+    const byParent = new Map<string | null, typeof categories>();
+    for (const c of categories) {
+      const key = c.parentId ?? null;
+      byParent.set(key, [...(byParent.get(key) ?? []), c]);
+    }
+    const build = (parentId: string | null): unknown[] =>
+      (byParent.get(parentId) ?? []).map((c) => ({ id: c.id, name: c.name, children: build(c.id) }));
+    res.json(build(null));
+  } catch (err) {
+    next(err);
+  }
+});
+
+const withStockStatus = async (productIds: string[]) => {
+  const stock = await prisma.stock.findMany({ where: { productId: { in: productIds } } });
+  const totals = new Map<string, number>();
+  for (const s of stock) totals.set(s.productId, (totals.get(s.productId) ?? 0) + s.quantity);
+  return totals;
+};
+
+publicRouter.get("/products", async (req, res, next) => {
+  try {
+    const { categoryId, search, page = "1", pageSize = "20" } = req.query as Record<string, string>;
+    const take = Math.min(Number(pageSize) || 20, 100);
+    const skip = (Math.max(Number(page) || 1, 1) - 1) * take;
+
+    const where = {
+      ...(categoryId ? { categoryId } : {}),
+      ...(search
+        ? { OR: [{ name: { contains: search, mode: "insensitive" as const } }, { description: { contains: search, mode: "insensitive" as const } }] }
+        : {}),
+    };
+
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where,
+        include: { category: true, images: { orderBy: { position: "asc" }, take: 1 } },
+        orderBy: { name: "asc" },
+        skip,
+        take,
+      }),
+      prisma.product.count({ where }),
+    ]);
+
+    const totals = await withStockStatus(products.map((p) => p.id));
+
+    res.json({
+      total,
+      page: Number(page) || 1,
+      pageSize: take,
+      products: products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        description: p.description,
+        price: p.price,
+        category: p.category,
+        primaryImage: p.images[0]?.url ?? null,
+        stockStatus: computeStockStatus(totals.get(p.id) ?? 0, p.minStock),
+      })),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+publicRouter.get("/products/:id", async (req, res, next) => {
+  try {
+    const product = await prisma.product.findUnique({
+      where: { id: req.params.id },
+      include: {
+        category: true,
+        images: { orderBy: { position: "asc" } },
+        reviews: { orderBy: { createdAt: "desc" } },
+      },
+    });
+    if (!product) return next(notFound("Product"));
+
+    const totals = await withStockStatus([product.id]);
+    const avgRating = product.reviews.length
+      ? product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length
+      : null;
+
+    res.json({
+      id: product.id,
+      sku: product.sku,
+      name: product.name,
+      description: product.description,
+      price: product.price,
+      category: product.category,
+      images: product.images,
+      reviews: product.reviews,
+      averageRating: avgRating,
+      stockStatus: computeStockStatus(totals.get(product.id) ?? 0, product.minStock),
+    });
+  } catch (err) {
+    next(err);
+  }
+});
+
+const reviewSchema = z.object({
+  customerName: z.string().min(1),
+  rating: z.number().int().min(1).max(5),
+  comment: z.string().optional(),
+});
+
+publicRouter.post("/products/:id/reviews", validateBody(reviewSchema), async (req, res, next) => {
+  try {
+    const product = await prisma.product.findUnique({ where: { id: req.params.id } });
+    if (!product) return next(notFound("Product"));
+    const review = await prisma.review.create({ data: { ...req.body, productId: product.id } });
+    res.status(201).json(review);
+  } catch (err) {
+    next(err);
+  }
+});
+
+const checkoutSchema = z.object({
+  customerName: z.string().min(1),
+  email: z.string().email(),
+  phone: z.string().optional(),
+  shippingAddress: z.string().min(1),
+  paymentMethod: z.nativeEnum(OrderPaymentMethod).default(OrderPaymentMethod.COD),
+  items: z
+    .array(z.object({ productId: z.string().uuid(), quantity: z.number().int().positive() }))
+    .min(1),
+});
+
+publicRouter.get("/payment-config", (_req, res) => {
+  res.json({
+    bankName: process.env.BANK_NAME ?? "Example Bank Ltd.",
+    bankAccountName: process.env.BANK_ACCOUNT_NAME ?? "StockSync Pro Pvt. Ltd.",
+    bankAccountNumber: process.env.BANK_ACCOUNT_NUMBER ?? "0000000000000",
+  });
+});
+
+publicRouter.post("/orders", validateBody(checkoutSchema), async (req, res, next) => {
+  try {
+    const { customerName, email, phone, shippingAddress, paymentMethod, items } = req.body;
+
+    const fulfillmentLocation = await prisma.location.findFirst({ where: { isOnlineFulfillment: true } });
+    if (!fulfillmentLocation) return next(badRequest("No online fulfillment location configured"));
+
+    const order = await prisma.$transaction(async (tx) => {
+      const products = await tx.product.findMany({ where: { id: { in: items.map((i: { productId: string }) => i.productId) } } });
+      const productMap = new Map(products.map((p) => [p.id, p]));
+
+      let subtotal = 0;
+      const lineItems: { productId: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
+
+      for (const item of items as { productId: string; quantity: number }[]) {
+        const product = productMap.get(item.productId);
+        if (!product) throw notFound(`Product ${item.productId}`);
+
+        const stock = await tx.stock.findUnique({
+          where: { productId_locationId: { productId: item.productId, locationId: fulfillmentLocation.id } },
+        });
+        if (!stock || stock.quantity < item.quantity) {
+          throw badRequest(`${product.name} is out of stock`);
+        }
+
+        await tx.stock.update({
+          where: { productId_locationId: { productId: item.productId, locationId: fulfillmentLocation.id } },
+          data: { quantity: stock.quantity - item.quantity },
+        });
+        await tx.stockMovement.create({
+          data: {
+            productId: item.productId,
+            locationId: fulfillmentLocation.id,
+            type: MovementType.SALE,
+            quantity: -item.quantity,
+            reason: "Online order",
+          },
+        });
+
+        const unitPrice = Number(product.price);
+        const lineTotal = unitPrice * item.quantity;
+        subtotal += lineTotal;
+        lineItems.push({ productId: item.productId, quantity: item.quantity, unitPrice, lineTotal });
+      }
+
+      return tx.order.create({
+        data: {
+          orderNumber: generateOrderNumber(),
+          transactionUuid: generateTransactionUuid(),
+          locationId: fulfillmentLocation.id,
+          customerName,
+          email,
+          phone,
+          shippingAddress,
+          paymentMethod,
+          subtotal,
+          total: subtotal,
+          items: { create: lineItems },
+        },
+        include: { items: { include: { product: true } } },
+      });
+    });
+
+    if (paymentMethod === OrderPaymentMethod.ESEWA) {
+      const esewaPayment = buildEsewaPayment({ amount: Number(order.total), transactionUuid: order.transactionUuid });
+      return res.status(201).json({ order, esewaPayment });
+    }
+
+    res.status(201).json({ order });
+  } catch (err) {
+    next(err);
+  }
+});
+
+publicRouter.get("/payments/esewa/success", async (req, res, next) => {
+  try {
+    const data = req.query.data as string | undefined;
+    const storefrontUrl = process.env.STOREFRONT_URL ?? "http://localhost:5174";
+    if (!data) return res.redirect(`${storefrontUrl}/checkout?error=payment_failed`);
+
+    const payload = verifyEsewaCallback(data);
+    if (!payload) return res.redirect(`${storefrontUrl}/checkout?error=payment_failed`);
+
+    const order = await prisma.order.findUnique({ where: { transactionUuid: payload.transaction_uuid } });
+    if (!order || !amountsMatch(payload.total_amount, Number(order.total))) {
+      if (order) await cancelAndRestock(order.id, "eSewa payment verification mismatch", undefined, PaymentStatus.FAILED);
+      return res.redirect(`${storefrontUrl}/checkout?error=payment_failed`);
+    }
+
+    if (order.status !== OrderStatus.PENDING) {
+      // Already settled (e.g. a repeated callback) - redirect to the confirmation page without re-processing.
+      return res.redirect(`${storefrontUrl}/order/${order.id}?email=${encodeURIComponent(order.email)}`);
+    }
+
+    const status = await checkEsewaStatus(order.transactionUuid, Number(order.total));
+    if (status?.status !== "COMPLETE") {
+      await cancelAndRestock(order.id, "eSewa status check did not confirm payment", undefined, PaymentStatus.FAILED);
+      return res.redirect(`${storefrontUrl}/checkout?error=payment_failed`);
+    }
+
+    await prisma.order.update({
+      where: { id: order.id },
+      data: { paymentStatus: PaymentStatus.PAID, esewaRefId: typeof status.ref_id === "string" ? status.ref_id : payload.transaction_code },
+    });
+
+    res.redirect(`${storefrontUrl}/order/${order.id}?email=${encodeURIComponent(order.email)}`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+publicRouter.get("/payments/esewa/failure", async (req, res, next) => {
+  try {
+    const storefrontUrl = process.env.STOREFRONT_URL ?? "http://localhost:5174";
+    const data = req.query.data as string | undefined;
+    const payload = data ? verifyEsewaCallback(data) : null;
+
+    if (payload) {
+      const order = await prisma.order.findUnique({ where: { transactionUuid: payload.transaction_uuid } });
+      if (order) await cancelAndRestock(order.id, "eSewa payment failed or was cancelled by the customer", undefined, PaymentStatus.FAILED);
+    }
+
+    res.redirect(`${storefrontUrl}/checkout?error=payment_failed`);
+  } catch (err) {
+    next(err);
+  }
+});
+
+publicRouter.get("/orders/:id", async (req, res, next) => {
+  try {
+    const { email } = req.query as { email?: string };
+    if (!email) return next(badRequest("email is required to look up an order"));
+
+    const order = await prisma.order.findUnique({
+      where: { id: req.params.id },
+      include: { items: { include: { product: true } }, location: true },
+    });
+    if (!order || order.email.toLowerCase() !== email.toLowerCase()) return next(notFound("Order"));
+
+    res.json(order);
+  } catch (err) {
+    next(err);
+  }
+});
