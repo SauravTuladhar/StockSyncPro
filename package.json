@@ -13,7 +13,8 @@
     "typecheck:web": "tsc -p tsconfig.web.json --noEmit",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "prisma db seed"
+    "prisma:seed": "prisma db seed",
+    "postinstall": "prisma generate"
   },
   "prisma": {
     "schema": "server/prisma/schema.prisma",
