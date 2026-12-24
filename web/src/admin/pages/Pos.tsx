@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
+import BarcodeScanner from "../components/BarcodeScanner";
 
 interface Location { id: string; name: string }
 interface Product { id: string; name: string; sku: string; barcode?: string | null; price: string }
@@ -26,6 +27,7 @@ export default function Pos() {
   const [error, setError] = useState("");
   const [lastReceipt, setLastReceipt] = useState<Sale | null>(null);
   const [sales, setSales] = useState<Sale[]>([]);
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     api.get("/locations").then((res) => {
@@ -49,6 +51,16 @@ export default function Pos() {
     }
     addToCart(match);
     setBarcodeInput("");
+    setError("");
+  };
+
+  const addByScan = (code: string) => {
+    const match = products.find((p) => p.barcode === code);
+    if (!match) {
+      setError(`No product matches barcode "${code}"`);
+      return;
+    }
+    addToCart(match);
     setError("");
   };
 
@@ -114,6 +126,7 @@ export default function Pos() {
               <input placeholder="Scan barcode or search name/SKU" value={barcodeInput} onChange={(e) => setBarcodeInput(e.target.value)} autoFocus />
               <button type="submit">Add</button>
             </form>
+            <button type="button" className="secondary" onClick={() => setScanning(true)}>📷 Scan</button>
           </div>
 
           <div className="card" style={{ marginTop: "1rem" }}>
@@ -220,6 +233,14 @@ export default function Pos() {
           </tbody>
         </table>
       </div>
+
+      {scanning && (
+        <BarcodeScanner
+          continuous
+          onDetect={addByScan}
+          onClose={() => setScanning(false)}
+        />
+      )}
     </div>
   );
 }

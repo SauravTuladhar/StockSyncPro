@@ -1,6 +1,7 @@
 import { Fragment, FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import BarcodeScanner from "../components/BarcodeScanner";
 
 interface Category { id: string; name: string }
 interface Supplier { id: string; name: string }
@@ -71,6 +72,7 @@ export default function Products() {
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [scanning, setScanning] = useState(false);
 
   const load = () => {
     api.get("/products").then((res) => setProducts(res.data));
@@ -117,6 +119,7 @@ export default function Products() {
         <form className="inline card" onSubmit={onSubmit}>
           <input placeholder="SKU" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} required />
           <input placeholder="Barcode" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
+          <button type="button" className="secondary" onClick={() => setScanning(true)}>📷 Scan</button>
           <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           <input placeholder="Price" type="number" step="0.01" value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} required />
           <input placeholder="Cost" type="number" step="0.01" value={form.cost} onChange={(e) => setForm({ ...form, cost: e.target.value })} required />
@@ -186,6 +189,13 @@ export default function Products() {
           ))}
         </tbody>
       </table>
+
+      {scanning && (
+        <BarcodeScanner
+          onDetect={(code) => setForm((f) => ({ ...f, barcode: code }))}
+          onClose={() => setScanning(false)}
+        />
+      )}
     </div>
   );
 }

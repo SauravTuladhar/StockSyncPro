@@ -5,6 +5,7 @@ import { ProtectedRoute } from "./routes/ProtectedRoute";
 import Login from "./pages/Login";
 import Dashboard from "./pages/Dashboard";
 import Products from "./pages/Products";
+import Categories from "./pages/Categories";
 import Stock from "./pages/Stock";
 import Suppliers from "./pages/Suppliers";
 import Pos from "./pages/Pos";
@@ -21,6 +22,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/admin", label: "Dashboard", roles: ["ADMIN", "MANAGER", "CASHIER", "WEBSITE_MANAGER"] },
     { to: "/admin/pos", label: "POS", roles: ["ADMIN", "MANAGER", "CASHIER"] },
     { to: "/admin/products", label: "Products", roles: ["ADMIN", "MANAGER", "CASHIER", "WEBSITE_MANAGER"] },
+    { to: "/admin/categories", label: "Categories", roles: ["ADMIN", "MANAGER"] },
     { to: "/admin/stock", label: "Stock", roles: ["ADMIN", "MANAGER"] },
     { to: "/admin/orders", label: "Online Orders", roles: ["ADMIN", "MANAGER"] },
     { to: "/admin/suppliers", label: "Suppliers", roles: ["ADMIN", "MANAGER"] },
@@ -71,6 +73,7 @@ function AppRoutes() {
         </Route>
 
         <Route element={<ProtectedRoute allow={["ADMIN", "MANAGER"]} />}>
+          <Route path="categories" element={<Categories />} />
           <Route path="stock" element={<Stock />} />
           <Route path="orders" element={<Orders />} />
           <Route path="suppliers" element={<Suppliers />} />
