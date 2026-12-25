@@ -78,17 +78,18 @@ salesRouter.post("/", requireRole(Role.ADMIN, Role.MANAGER, Role.CASHIER), valid
         const product = productMap.get(item.productId);
         if (!product) throw notFound(`Product ${item.productId}`);
 
-        const stock = await tx.stock.findUnique({
-          where: { productId_locationId: { productId: item.productId, locationId } },
+        // Atomic check-and-decrement: the `quantity: { gte: ... }` guard is evaluated by Postgres
+        // as part of the same UPDATE, so concurrent checkouts for the same product/location are
+        // serialized on the row and can't both pass a stale read - a plain findUnique-then-update
+        // would let two concurrent transactions both see sufficient stock and both decrement,
+        // overselling. If the guard fails, updateMany matches zero rows instead of throwing.
+        const updated = await tx.stock.updateMany({
+          where: { productId: item.productId, locationId, quantity: { gte: item.quantity } },
+          data: { quantity: { decrement: item.quantity } },
         });
-        if (!stock || stock.quantity < item.quantity) {
+        if (updated.count === 0) {
           throw badRequest(`Insufficient stock for ${product.name} at this location`);
         }
-
-        await tx.stock.update({
-          where: { productId_locationId: { productId: item.productId, locationId } },
-          data: { quantity: stock.quantity - item.quantity },
-        });
         await tx.stockMovement.create({
           data: {
             productId: item.productId,
@@ -106,7 +107,10 @@ salesRouter.post("/", requireRole(Role.ADMIN, Role.MANAGER, Role.CASHIER), valid
         lineItems.push({ productId: item.productId, quantity: item.quantity, unitPrice, lineTotal });
       }
 
-      const total = Math.max(0, subtotal - discount + tax);
+      if (discount > subtotal + tax) {
+        throw badRequest("Discount cannot exceed subtotal plus tax");
+      }
+      const total = subtotal - discount + tax;
 
       return tx.sale.create({
         data: {

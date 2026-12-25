@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
+import { formatCurrency } from "../../lib/currency";
 
 interface Category { id: string; name: string }
 interface Expense {
@@ -82,7 +83,7 @@ export default function Expenses() {
               <td>{new Date(e.date).toLocaleDateString()}</td>
               <td>{e.category.name}</td>
               <td>{e.description}</td>
-              <td>${Number(e.amount).toFixed(2)}</td>
+              <td>{formatCurrency(e.amount)}</td>
               <td>
                 <button className="danger" onClick={() => remove(e.id)}>Delete</button>
               </td>
@@ -92,7 +93,7 @@ export default function Expenses() {
         <tfoot>
           <tr>
             <td colSpan={3} style={{ textAlign: "right", fontWeight: 700 }}>Total</td>
-            <td style={{ fontWeight: 700 }}>${total.toFixed(2)}</td>
+            <td style={{ fontWeight: 700 }}>{formatCurrency(total)}</td>
             <td></td>
           </tr>
         </tfoot>

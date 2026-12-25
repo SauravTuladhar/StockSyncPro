@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import BarcodeScanner from "../components/BarcodeScanner";
+import { formatCurrency } from "../../lib/currency";
 
 interface Location { id: string; name: string }
 interface Product { id: string; name: string; sku: string; barcode?: string | null; price: string }
@@ -137,7 +138,7 @@ export default function Pos() {
                   <tr key={p.id}>
                     <td>{p.name}</td>
                     <td>{p.sku}</td>
-                    <td>${Number(p.price).toFixed(2)}</td>
+                    <td>{formatCurrency(p.price)}</td>
                     <td>
                       <button className="secondary" onClick={() => addToCart(p)}>Add</button>
                     </td>
@@ -162,7 +163,7 @@ export default function Pos() {
                       onChange={(e) => updateQty(c.product.id, Number(e.target.value))}
                       style={{ width: 50 }}
                     />
-                    {" × $"}{Number(c.product.price).toFixed(2)}
+                    {" × "}{formatCurrency(c.product.price)}
                   </span>
                 </li>
               ))}
@@ -180,10 +181,10 @@ export default function Pos() {
               <option value="CREDIT">Credit</option>
             </select>
 
-            <p style={{ fontWeight: 700, fontSize: "1.1rem" }}>Total: ${total.toFixed(2)}</p>
+            <p style={{ fontWeight: 700, fontSize: "1.1rem" }}>Total: {formatCurrency(total)}</p>
             {error && <p className="error-text">{error}</p>}
             <button type="button" style={{ width: "100%" }} disabled={cart.length === 0 || !locationId} onClick={checkout}>
-              Charge ${total.toFixed(2)}
+              Charge {formatCurrency(total)}
             </button>
           </div>
 
@@ -193,10 +194,10 @@ export default function Pos() {
               <p>Sale #{lastReceipt.id.slice(0, 8)} — {lastReceipt.paymentMethod}</p>
               <ul>
                 {lastReceipt.items.map((i) => (
-                  <li key={i.id}>{i.product.name} × {i.quantity} = ${(Number(i.unitPrice) * i.quantity).toFixed(2)}</li>
+                  <li key={i.id}>{i.product.name} × {i.quantity} = {formatCurrency(Number(i.unitPrice) * i.quantity)}</li>
                 ))}
               </ul>
-              <p style={{ fontWeight: 700 }}>Total: ${Number(lastReceipt.total).toFixed(2)}</p>
+              <p style={{ fontWeight: 700 }}>Total: {formatCurrency(lastReceipt.total)}</p>
             </div>
           )}
         </div>
@@ -220,7 +221,7 @@ export default function Pos() {
               <tr key={s.id}>
                 <td>{new Date(s.createdAt).toLocaleString()}</td>
                 <td>{s.items.length}</td>
-                <td>${Number(s.total).toFixed(2)}</td>
+                <td>{formatCurrency(s.total)}</td>
                 <td>{s.paymentMethod}</td>
                 <td>{s.status}</td>
                 <td>

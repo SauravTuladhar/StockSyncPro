@@ -2,6 +2,7 @@ import { Fragment, FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import BarcodeScanner from "../components/BarcodeScanner";
+import { formatCurrency } from "../../lib/currency";
 
 interface Category { id: string; name: string }
 interface Supplier { id: string; name: string }
@@ -165,8 +166,8 @@ export default function Products() {
                 <td>{p.name}</td>
                 <td>{p.category?.name ?? "—"}</td>
                 <td>{p.supplier?.name ?? "—"}</td>
-                <td>${Number(p.price).toFixed(2)}</td>
-                <td>${Number(p.cost).toFixed(2)}</td>
+                <td>{formatCurrency(p.price)}</td>
+                <td>{formatCurrency(p.cost)}</td>
                 <td>
                   <button className="secondary" onClick={() => setExpandedId(expandedId === p.id ? null : p.id)}>
                     {expandedId === p.id ? "Hide Images" : `Images (${p.images.length})`}

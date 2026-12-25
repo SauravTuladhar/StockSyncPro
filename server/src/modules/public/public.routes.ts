@@ -166,17 +166,18 @@ publicRouter.post("/orders", validateBody(checkoutSchema), async (req, res, next
         const product = productMap.get(item.productId);
         if (!product) throw notFound(`Product ${item.productId}`);
 
-        const stock = await tx.stock.findUnique({
-          where: { productId_locationId: { productId: item.productId, locationId: fulfillmentLocation.id } },
+        // Atomic check-and-decrement: the `quantity: { gte: ... }` guard is evaluated by Postgres
+        // as part of the same UPDATE, so concurrent checkouts for the same product/location are
+        // serialized on the row and can't both pass a stale read - a plain findUnique-then-update
+        // would let two concurrent transactions both see sufficient stock and both decrement,
+        // overselling. If the guard fails, updateMany matches zero rows instead of throwing.
+        const updated = await tx.stock.updateMany({
+          where: { productId: item.productId, locationId: fulfillmentLocation.id, quantity: { gte: item.quantity } },
+          data: { quantity: { decrement: item.quantity } },
         });
-        if (!stock || stock.quantity < item.quantity) {
+        if (updated.count === 0) {
           throw badRequest(`${product.name} is out of stock`);
         }
-
-        await tx.stock.update({
-          where: { productId_locationId: { productId: item.productId, locationId: fulfillmentLocation.id } },
-          data: { quantity: stock.quantity - item.quantity },
-        });
         await tx.stockMovement.create({
           data: {
             productId: item.productId,

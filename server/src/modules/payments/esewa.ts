@@ -15,6 +15,14 @@ interface EsewaConfig {
   failureUrl: string;
 }
 
+// Runs once per module load (i.e. once per cold start in a serverless deploy), not per-request,
+// so a high-traffic endpoint can't spam the logs with this.
+if (process.env.NODE_ENV === "production" && (!process.env.ESEWA_MERCHANT_CODE || !process.env.ESEWA_SECRET_KEY)) {
+  console.warn(
+    "[esewa] WARNING: running in production with eSewa TEST/UAT credentials (ESEWA_MERCHANT_CODE/ESEWA_SECRET_KEY not set). Real customer payments are going to eSewa's test environment, not production. Set real merchant credentials before going live."
+  );
+}
+
 const getConfig = (): EsewaConfig => {
   const serverUrl = process.env.SERVER_PUBLIC_URL ?? "http://localhost:4000";
   return {

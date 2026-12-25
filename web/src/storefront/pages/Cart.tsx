@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
+import { formatCurrency } from "../../lib/currency";
 
 export default function Cart() {
   const { items, updateQuantity, removeItem, subtotal } = useCart();
@@ -24,7 +25,7 @@ export default function Cart() {
               <img src={item.imageUrl ?? "https://placehold.co/60x60?text=No+Image"} alt="" style={{ width: 50, height: 50, objectFit: "cover", borderRadius: 6 }} />
               <div>
                 <div>{item.name}</div>
-                <small>${item.price.toFixed(2)} each</small>
+                <small>{formatCurrency(item.price)} each</small>
               </div>
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
@@ -34,13 +35,13 @@ export default function Cart() {
                 value={item.quantity}
                 onChange={(e) => updateQuantity(item.productId, Number(e.target.value))}
               />
-              <strong>${(item.price * item.quantity).toFixed(2)}</strong>
+              <strong>{formatCurrency(item.price * item.quantity)}</strong>
               <button className="danger" onClick={() => removeItem(item.productId)}>Remove</button>
             </div>
           </div>
         ))}
         <p style={{ textAlign: "right", fontSize: "1.1rem", marginTop: "var(--space-4)" }}>
-          Subtotal: <strong>${subtotal.toFixed(2)}</strong>
+          Subtotal: <strong>{formatCurrency(subtotal)}</strong>
         </p>
         <div style={{ textAlign: "right" }}>
           <button onClick={() => navigate("/checkout")}>Proceed to Checkout</button>

@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useCart } from "../context/CartContext";
+import { formatCurrency } from "../../lib/currency";
 
 interface Review { id: string; customerName: string; rating: number; comment?: string | null; createdAt: string }
 interface ProductImage { id: string; url: string }
@@ -87,7 +88,7 @@ export default function Product() {
         <div>
           <h1>{product.name}</h1>
           <span className={`badge ${badgeClass(product.stockStatus)}`}>{product.stockStatus}</span>
-          <p className="price">${Number(product.price).toFixed(2)}</p>
+          <p className="price">{formatCurrency(product.price)}</p>
           {product.description && <p>{product.description}</p>}
           {product.averageRating != null && (
             <p className="stars">{"★".repeat(Math.round(product.averageRating))}{"☆".repeat(5 - Math.round(product.averageRating))} ({product.reviews.length})</p>

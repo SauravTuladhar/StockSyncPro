@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import { formatCurrency } from "../../lib/currency";
 
 interface ProfitLoss {
   revenue: number;
@@ -45,11 +46,11 @@ export default function Reports() {
         {pl && (
           <table>
             <tbody>
-              <tr><td>Revenue</td><td>${pl.revenue.toFixed(2)}</td></tr>
-              <tr><td>Cost of Goods Sold</td><td>${pl.costOfGoodsSold.toFixed(2)}</td></tr>
-              <tr><td><strong>Gross Profit</strong></td><td><strong>${pl.grossProfit.toFixed(2)}</strong></td></tr>
-              <tr><td>Total Expenses</td><td>${pl.totalExpenses.toFixed(2)}</td></tr>
-              <tr><td><strong>Net Profit</strong></td><td><strong>${pl.netProfit.toFixed(2)}</strong></td></tr>
+              <tr><td>Revenue</td><td>{formatCurrency(pl.revenue)}</td></tr>
+              <tr><td>Cost of Goods Sold</td><td>{formatCurrency(pl.costOfGoodsSold)}</td></tr>
+              <tr><td><strong>Gross Profit</strong></td><td><strong>{formatCurrency(pl.grossProfit)}</strong></td></tr>
+              <tr><td>Total Expenses</td><td>{formatCurrency(pl.totalExpenses)}</td></tr>
+              <tr><td><strong>Net Profit</strong></td><td><strong>{formatCurrency(pl.netProfit)}</strong></td></tr>
             </tbody>
           </table>
         )}
@@ -59,7 +60,7 @@ export default function Reports() {
             <table>
               <tbody>
                 {Object.entries(pl.expensesByCategory).map(([cat, amt]) => (
-                  <tr key={cat}><td>{cat}</td><td>${amt.toFixed(2)}</td></tr>
+                  <tr key={cat}><td>{cat}</td><td>{formatCurrency(amt)}</td></tr>
                 ))}
               </tbody>
             </table>
@@ -73,8 +74,8 @@ export default function Reports() {
         {valuation && (
           <>
             <p>
-              Total cost value: <strong>${valuation.totalCostValue.toFixed(2)}</strong> · Total retail value:{" "}
-              <strong>${valuation.totalRetailValue.toFixed(2)}</strong>
+              Total cost value: <strong>{formatCurrency(valuation.totalCostValue)}</strong> · Total retail value:{" "}
+              <strong>{formatCurrency(valuation.totalRetailValue)}</strong>
             </p>
             {valuation.byProduct.length === 0 ? (
               <div className="empty-state">No stock valuation data available.</div>
@@ -95,8 +96,8 @@ export default function Reports() {
                       <td>{row.productName}</td>
                       <td>{row.locationName}</td>
                       <td>{row.quantity}</td>
-                      <td>${row.costValue.toFixed(2)}</td>
-                      <td>${row.retailValue.toFixed(2)}</td>
+                      <td>{formatCurrency(row.costValue)}</td>
+                      <td>{formatCurrency(row.retailValue)}</td>
                     </tr>
                   ))}
                 </tbody>

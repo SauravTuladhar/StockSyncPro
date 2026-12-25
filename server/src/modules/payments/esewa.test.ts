@@ -157,6 +157,55 @@ describe("amountsMatch", () => {
   });
 });
 
+describe("production test-credentials warning", () => {
+  const savedNodeEnv = process.env.NODE_ENV;
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.resetModules();
+    if (savedNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = savedNodeEnv;
+  });
+
+  it("warns exactly once when NODE_ENV=production and eSewa credentials are unset", async () => {
+    process.env.NODE_ENV = "production";
+    delete process.env.ESEWA_MERCHANT_CODE;
+    delete process.env.ESEWA_SECRET_KEY;
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    vi.resetModules();
+    await import("./esewa");
+
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    expect(warnSpy.mock.calls[0][0]).toContain("[esewa] WARNING");
+    expect(warnSpy.mock.calls[0][0]).toContain("TEST/UAT credentials");
+  });
+
+  it("does not warn when NODE_ENV=production and both eSewa credentials are set", async () => {
+    process.env.NODE_ENV = "production";
+    process.env.ESEWA_MERCHANT_CODE = "REALMERCHANT";
+    process.env.ESEWA_SECRET_KEY = "real-secret";
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    vi.resetModules();
+    await import("./esewa");
+
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  it("does not warn when NODE_ENV is not production, even with credentials unset", async () => {
+    process.env.NODE_ENV = "development";
+    delete process.env.ESEWA_MERCHANT_CODE;
+    delete process.env.ESEWA_SECRET_KEY;
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    vi.resetModules();
+    await import("./esewa");
+
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+});
+
 describe("checkEsewaStatus", () => {
   afterEach(() => {
     vi.unstubAllGlobals();

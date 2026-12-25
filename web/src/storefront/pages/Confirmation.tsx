@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useCart } from "../context/CartContext";
+import { formatCurrency } from "../../lib/currency";
 
 interface OrderItem { id: string; quantity: number; unitPrice: string; product: { name: string } }
 interface Order {
@@ -74,10 +75,10 @@ export default function Confirmation() {
         {order.items.map((i) => (
           <div key={i.id} style={{ display: "flex", justifyContent: "space-between", padding: "0.3rem 0" }}>
             <span>{i.product.name} × {i.quantity}</span>
-            <span>${(Number(i.unitPrice) * i.quantity).toFixed(2)}</span>
+            <span>{formatCurrency(Number(i.unitPrice) * i.quantity)}</span>
           </div>
         ))}
-        <p style={{ textAlign: "right", fontWeight: 700 }}>Total: ${Number(order.total).toFixed(2)}</p>
+        <p style={{ textAlign: "right", fontWeight: 700 }}>Total: {formatCurrency(order.total)}</p>
       </div>
 
       {order.paymentMethod === "BANK_TRANSFER" && order.paymentStatus === "PENDING" && bankDetails && (

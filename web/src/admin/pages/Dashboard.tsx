@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import { formatCurrency } from "../../lib/currency";
 
 interface Summary {
   totalSalesToday: number;
@@ -26,7 +27,7 @@ export default function Dashboard() {
       <div className="grid">
         <div className="card">
           <div className="stat-label">Sales Today</div>
-          <div className="stat">${summary.totalSalesToday.toFixed(2)}</div>
+          <div className="stat">{formatCurrency(summary.totalSalesToday)}</div>
         </div>
         <div className="card">
           <div className="stat-label">Transactions Today</div>
@@ -54,7 +55,7 @@ export default function Dashboard() {
               {Object.entries(summary.paymentBreakdown).map(([method, amount]) => (
                 <tr key={method}>
                   <td>{method}</td>
-                  <td>${amount.toFixed(2)}</td>
+                  <td>{formatCurrency(amount)}</td>
                 </tr>
               ))}
               {Object.keys(summary.paymentBreakdown).length === 0 && (

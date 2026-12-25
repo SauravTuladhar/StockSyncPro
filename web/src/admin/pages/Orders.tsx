@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import { formatCurrency } from "../../lib/currency";
 
 interface Product { id: string; name: string }
 interface OrderItem { id: string; quantity: number; unitPrice: string; product: Product }
@@ -92,7 +93,7 @@ export default function Orders() {
                   <div key={i.id}>{i.product.name} × {i.quantity}</div>
                 ))}
               </td>
-              <td>${Number(o.total).toFixed(2)}</td>
+              <td>{formatCurrency(o.total)}</td>
               <td>
                 {o.paymentMethod.replace("_", " ")}
                 <br />

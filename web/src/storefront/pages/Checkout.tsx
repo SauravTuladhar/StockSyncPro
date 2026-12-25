@@ -2,6 +2,7 @@ import { FormEvent, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useCart } from "../context/CartContext";
+import { formatCurrency } from "../../lib/currency";
 
 type PaymentMethod = "COD" | "ESEWA" | "BANK_TRANSFER";
 
@@ -99,7 +100,7 @@ export default function Checkout() {
           </label>
           {error && <p className="error-text">{error}</p>}
           <button type="submit" disabled={submitting}>
-            {submitting ? "Placing order…" : `Place Order — $${subtotal.toFixed(2)}`}
+            {submitting ? "Placing order…" : `Place Order — ${formatCurrency(subtotal)}`}
           </button>
         </form>
 
@@ -108,10 +109,10 @@ export default function Checkout() {
           {items.map((i) => (
             <div key={i.productId} style={{ display: "flex", justifyContent: "space-between", padding: "0.3rem 0" }}>
               <span>{i.name} × {i.quantity}</span>
-              <span>${(i.price * i.quantity).toFixed(2)}</span>
+              <span>{formatCurrency(i.price * i.quantity)}</span>
             </div>
           ))}
-          <p style={{ textAlign: "right", fontWeight: 700 }}>Total: ${subtotal.toFixed(2)}</p>
+          <p style={{ textAlign: "right", fontWeight: 700 }}>Total: {formatCurrency(subtotal)}</p>
         </div>
       </div>
     </div>

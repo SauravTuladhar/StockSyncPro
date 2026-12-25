@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
+import { formatCurrency } from "../../lib/currency";
 
 interface CategoryNode { id: string; name: string; children: CategoryNode[] }
 interface Product {
@@ -61,7 +62,7 @@ export default function Category() {
             <img src={p.primaryImage ?? "https://placehold.co/300x300?text=No+Image"} alt={p.name} />
             <div className="body">
               <p className="name">{p.name}</p>
-              <p className="price">${Number(p.price).toFixed(2)}</p>
+              <p className="price">{formatCurrency(p.price)}</p>
               <span className={`badge ${badgeClass(p.stockStatus)}`}>{p.stockStatus}</span>
             </div>
           </Link>
