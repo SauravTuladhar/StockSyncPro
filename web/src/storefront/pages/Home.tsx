@@ -36,7 +36,7 @@ export default function Home() {
       {!search && categories.length > 0 && (
         <>
           <h2>Categories</h2>
-          <div className="category-grid" style={{ marginBottom: "2rem" }}>
+          <div className="category-grid" style={{ marginBottom: "var(--space-8)" }}>
             {categories.map((c) => (
               <Link key={c.id} to={`/category/${c.id}`} className="category-card">
                 {c.name}

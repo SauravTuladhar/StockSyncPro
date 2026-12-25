@@ -46,7 +46,7 @@ export default function Category() {
       <h1>{current?.name ?? "Category"}</h1>
 
       {current && current.children.length > 0 && (
-        <div className="category-grid" style={{ marginBottom: "1.5rem" }}>
+        <div className="category-grid" style={{ marginBottom: "var(--space-6)" }}>
           {current.children.map((c) => (
             <Link key={c.id} to={`/category/${c.id}`} className="category-card">
               {c.name}

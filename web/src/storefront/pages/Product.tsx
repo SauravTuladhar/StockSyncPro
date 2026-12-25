@@ -98,7 +98,7 @@ export default function Product() {
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: "2rem" }}>
+      <div className="card" style={{ marginTop: "var(--space-8)" }}>
         <h2>Reviews</h2>
         {product.reviews.map((r) => (
           <div className="review" key={r.id}>

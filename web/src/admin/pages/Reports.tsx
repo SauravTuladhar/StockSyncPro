@@ -67,7 +67,7 @@ export default function Reports() {
         )}
       </div>
 
-      <div className="card" style={{ marginTop: "1rem" }}>
+      <div className="card" style={{ marginTop: "var(--space-4)" }}>
         <h3>Stock Valuation</h3>
         {valuation && (
           <>
@@ -75,28 +75,32 @@ export default function Reports() {
               Total cost value: <strong>${valuation.totalCostValue.toFixed(2)}</strong> · Total retail value:{" "}
               <strong>${valuation.totalRetailValue.toFixed(2)}</strong>
             </p>
-            <table>
-              <thead>
-                <tr>
-                  <th>Product</th>
-                  <th>Location</th>
-                  <th>Qty</th>
-                  <th>Cost Value</th>
-                  <th>Retail Value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {valuation.byProduct.map((row, idx) => (
-                  <tr key={idx}>
-                    <td>{row.productName}</td>
-                    <td>{row.locationName}</td>
-                    <td>{row.quantity}</td>
-                    <td>${row.costValue.toFixed(2)}</td>
-                    <td>${row.retailValue.toFixed(2)}</td>
+            {valuation.byProduct.length === 0 ? (
+              <div className="empty-state">No stock valuation data available.</div>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Product</th>
+                    <th>Location</th>
+                    <th>Qty</th>
+                    <th>Cost Value</th>
+                    <th>Retail Value</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {valuation.byProduct.map((row, idx) => (
+                    <tr key={idx}>
+                      <td>{row.productName}</td>
+                      <td>{row.locationName}</td>
+                      <td>{row.quantity}</td>
+                      <td>${row.costValue.toFixed(2)}</td>
+                      <td>${row.retailValue.toFixed(2)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
           </>
         )}
       </div>

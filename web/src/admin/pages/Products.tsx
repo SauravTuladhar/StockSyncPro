@@ -44,15 +44,15 @@ function ImageManager({ product, onChange }: { product: Product; onChange: () =>
   };
 
   return (
-    <div style={{ padding: "0.5rem 0" }}>
-      <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap", marginBottom: "0.5rem" }}>
+    <div style={{ padding: "var(--space-2) 0" }}>
+      <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap", marginBottom: "var(--space-2)" }}>
         {product.images.map((img) => (
           <div key={img.id} style={{ textAlign: "center" }}>
             <img src={img.url} alt="" style={{ width: 60, height: 60, objectFit: "cover", borderRadius: 6, display: "block" }} />
             <button className="danger" style={{ marginTop: 4 }} onClick={() => removeImage(img.id)}>Remove</button>
           </div>
         ))}
-        {product.images.length === 0 && <p style={{ margin: 0, fontSize: "0.85rem", color: "#777" }}>No images yet</p>}
+        {product.images.length === 0 && <p style={{ margin: 0, fontSize: "0.85rem", color: "var(--color-text-muted)" }}>No images yet</p>}
       </div>
       <form className="inline" onSubmit={addImage} style={{ margin: 0 }}>
         <input placeholder="Image URL" value={url} onChange={(e) => setUrl(e.target.value)} style={{ width: 280 }} required />

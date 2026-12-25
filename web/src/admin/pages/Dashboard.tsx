@@ -46,7 +46,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
+      <div className="grid">
         <div className="card">
           <h3>Payment Method Breakdown</h3>
           <table>
@@ -86,7 +86,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: "1rem" }}>
+      <div className="card" style={{ marginTop: "var(--space-4)" }}>
         <h3>Low Stock Alerts</h3>
         <table>
           <thead>

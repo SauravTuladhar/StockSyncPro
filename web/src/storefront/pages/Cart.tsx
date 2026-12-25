@@ -20,14 +20,14 @@ export default function Cart() {
       <div className="card">
         {items.map((item) => (
           <div className="cart-row" key={item.productId}>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
               <img src={item.imageUrl ?? "https://placehold.co/60x60?text=No+Image"} alt="" style={{ width: 50, height: 50, objectFit: "cover", borderRadius: 6 }} />
               <div>
                 <div>{item.name}</div>
                 <small>${item.price.toFixed(2)} each</small>
               </div>
             </div>
-            <div style={{ display: "flex", alignItems: "center", gap: "0.75rem" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
               <input
                 type="number"
                 min={1}
@@ -39,7 +39,7 @@ export default function Cart() {
             </div>
           </div>
         ))}
-        <p style={{ textAlign: "right", fontSize: "1.1rem", marginTop: "1rem" }}>
+        <p style={{ textAlign: "right", fontSize: "1.1rem", marginTop: "var(--space-4)" }}>
           Subtotal: <strong>${subtotal.toFixed(2)}</strong>
         </p>
         <div style={{ textAlign: "right" }}>

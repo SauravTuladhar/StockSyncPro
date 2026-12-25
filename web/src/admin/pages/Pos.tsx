@@ -129,7 +129,7 @@ export default function Pos() {
             <button type="button" className="secondary" onClick={() => setScanning(true)}>📷 Scan</button>
           </div>
 
-          <div className="card" style={{ marginTop: "1rem" }}>
+          <div className="card" style={{ marginTop: "var(--space-4)" }}>
             <h3>Catalog</h3>
             <table>
               <tbody>
@@ -169,11 +169,11 @@ export default function Pos() {
               {cart.length === 0 && <li>Cart is empty</li>}
             </ul>
 
-            <div className="inline" style={{ marginTop: "0.5rem" }}>
+            <div className="inline" style={{ marginTop: "var(--space-2)" }}>
               <label>Discount <input type="number" value={discount} onChange={(e) => setDiscount(e.target.value)} style={{ width: 80 }} /></label>
               <label>Tax <input type="number" value={tax} onChange={(e) => setTax(e.target.value)} style={{ width: 80 }} /></label>
             </div>
-            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} style={{ marginTop: "0.5rem", width: "100%" }}>
+            <select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} style={{ marginTop: "var(--space-2)", width: "100%" }}>
               <option value="CASH">Cash</option>
               <option value="CARD">Card</option>
               <option value="MOBILE">Mobile</option>
@@ -188,7 +188,7 @@ export default function Pos() {
           </div>
 
           {lastReceipt && (
-            <div className="card" style={{ marginTop: "1rem" }}>
+            <div className="card" style={{ marginTop: "var(--space-4)" }}>
               <h3>Receipt</h3>
               <p>Sale #{lastReceipt.id.slice(0, 8)} — {lastReceipt.paymentMethod}</p>
               <ul>
@@ -202,7 +202,7 @@ export default function Pos() {
         </div>
       </div>
 
-      <div className="card" style={{ marginTop: "1.5rem" }}>
+      <div className="card" style={{ marginTop: "var(--space-6)" }}>
         <h3>Recent Sales</h3>
         <table>
           <thead>
