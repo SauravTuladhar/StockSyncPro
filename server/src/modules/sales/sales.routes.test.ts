@@ -39,8 +39,10 @@ vi.mock("../../middleware/auth", () => ({
       next(),
 }));
 
-const PRODUCT_ID = "22222222-2222-2222-2222-222222222222";
-const LOCATION_ID = "11111111-1111-1111-1111-111111111111";
+// Real (RFC 4122 v4) UUIDs - zod v4's z.string().uuid() checks version/variant bits, so a
+// placeholder like "22222222-2222-2222-2222-222222222222" is no longer accepted.
+const PRODUCT_ID = "cb3afe2a-8659-4524-a9f2-c8dae71a868a";
+const LOCATION_ID = "21753574-ae32-41dc-9da7-e1311353df02";
 
 const baseBody = {
   locationId: LOCATION_ID,

@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    env:
+      # Nothing in this pipeline (typecheck/test/build) touches a real database - tests mock
+      # the Prisma client - so `prisma generate`'s postinstall step only needs these env vars
+      # to exist (it doesn't connect), not to point at anything real.
+      DATABASE_URL: postgresql://ci:ci@localhost:5432/ci
+      DIRECT_URL: postgresql://ci:ci@localhost:5432/ci
+      JWT_SECRET: ci-placeholder-secret
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck:server
+
+      - run: npm run typecheck:web
+
+      - run: npm test
+
+      - run: npm run build

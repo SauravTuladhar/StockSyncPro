@@ -25,8 +25,10 @@ const { tx, prisma } = vi.hoisted(() => {
 
 vi.mock("../../lib/prisma", () => ({ prisma }));
 
-const PRODUCT_ID = "22222222-2222-2222-2222-222222222222";
-const LOCATION_ID = "33333333-3333-3333-3333-333333333333";
+// Real (RFC 4122 v4) UUIDs - zod v4's z.string().uuid() checks version/variant bits, so a
+// placeholder like "22222222-2222-2222-2222-222222222222" is no longer accepted.
+const PRODUCT_ID = "6e400812-b14d-433c-9831-5dfb2107deab";
+const LOCATION_ID = "6a820d4b-ca5d-452f-88e4-291f28e88688";
 
 const baseBody = {
   customerName: "Jane Doe",
