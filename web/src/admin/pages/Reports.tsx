@@ -69,6 +69,7 @@ export default function Reports() {
 
       <div className="card" style={{ marginTop: "var(--space-4)" }}>
         <h3>Stock Valuation</h3>
+        {!valuation && <div className="empty-state">Loading…</div>}
         {valuation && (
           <>
             <p>

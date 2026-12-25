@@ -1,5 +1,6 @@
 import { Router } from "express";
 import bcrypt from "bcryptjs";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { prisma } from "../../lib/prisma";
 import { validateBody } from "../../utils/validate";
@@ -13,7 +14,17 @@ const loginSchema = z.object({
   password: z.string().min(1),
 });
 
-authRouter.post("/login", validateBody(loginSchema), async (req, res, next) => {
+// Scoped to POST /login only (not all of /api/auth) so brute-force throttling doesn't
+// also clamp down on /me or any future register/refresh routes in this router.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many login attempts. Please try again later." },
+});
+
+authRouter.post("/login", loginLimiter, validateBody(loginSchema), async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const user = await prisma.user.findUnique({ where: { email } });

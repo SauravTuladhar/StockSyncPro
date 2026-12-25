@@ -131,6 +131,9 @@ model Product {
   images         ProductImage[]
   reviews        Review[]
   orderItems     OrderItem[]
+
+  @@index([categoryId])
+  @@index([supplierId])
 }
 
 model ProductImage {
@@ -196,6 +199,7 @@ model StockMovement {
   createdBy  User?        @relation(fields: [createdById], references: [id])
 
   @@index([productId, locationId])
+  @@index([createdById])
 }
 
 model Sale {
@@ -214,6 +218,9 @@ model Sale {
   createdAt     DateTime      @default(now())
 
   items SaleItem[]
+
+  @@index([locationId])
+  @@index([cashierId])
 }
 
 model SaleItem {
@@ -225,6 +232,9 @@ model SaleItem {
   quantity   Int
   unitPrice  Decimal @db.Decimal(10, 2)
   lineTotal  Decimal @db.Decimal(10, 2)
+
+  @@index([saleId])
+  @@index([productId])
 }
 
 model Order {
@@ -246,6 +256,8 @@ model Order {
   createdAt       DateTime           @default(now())
 
   items OrderItem[]
+
+  @@index([locationId])
 }
 
 model OrderItem {
@@ -257,6 +269,9 @@ model OrderItem {
   quantity  Int
   unitPrice Decimal @db.Decimal(10, 2)
   lineTotal Decimal @db.Decimal(10, 2)
+
+  @@index([orderId])
+  @@index([productId])
 }
 
 model ExpenseCategory {
@@ -274,4 +289,7 @@ model Expense {
   date        DateTime        @default(now())
   createdById String?
   createdBy   User?           @relation(fields: [createdById], references: [id])
+
+  @@index([categoryId])
+  @@index([createdById])
 }

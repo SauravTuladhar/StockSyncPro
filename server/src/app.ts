@@ -1,5 +1,7 @@
 import express, { ErrorRequestHandler } from "express";
 import cors from "cors";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import { authRouter } from "./modules/auth/auth.routes";
 import { usersRouter } from "./modules/users/users.routes";
 import { categoriesRouter } from "./modules/categories/categories.routes";
@@ -18,10 +20,29 @@ import { HttpError } from "./utils/errors";
 
 export const app = express();
 
+// Security headers. CSP is explicitly disabled for now: StockSyncPro serves a Vite-built
+// React SPA and eSewa payment form-POST redirects from this same origin, and a default/strict
+// CSP would risk breaking inline scripts Vite may emit or the eSewa redirect flow. Revisit with
+// a properly scoped policy in a dedicated CSP rollout rather than as part of this hardening pass.
+app.use(
+  helmet({
+    contentSecurityPolicy: false,
+  })
+);
+
 app.use(cors());
 app.use(express.json());
 
 app.get("/api/health", (_req, res) => res.json({ ok: true }));
+
+// Defense-in-depth: a light global ceiling on all API traffic per IP.
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+app.use("/api", apiLimiter);
 
 app.use("/api/auth", authRouter);
 app.use("/api/users", usersRouter);

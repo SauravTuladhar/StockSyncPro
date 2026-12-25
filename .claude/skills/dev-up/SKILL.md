@@ -5,29 +5,29 @@ description: Start StockSync Pro's local dev environment (server + web app) and 
 
 # dev-up
 
-StockSync Pro is two apps sharing one Supabase Postgres database:
+StockSync Pro is a single merged project (root `package.json`) that runs two processes against one shared Supabase Postgres database:
 
-- `server/` — Express API, default `http://localhost:4000`
-- `web/` — one Vite SPA, storefront at `/`, admin at `/admin`, default `http://localhost:5174`
+- Server — Express API (`server/src`), default `http://localhost:4000`
+- Web — one Vite SPA (root `web/`, configured via root `vite.config.ts`), storefront at `/`, admin at `/admin`, default `http://localhost:5173`
+
+Both are started together from the repo root with one command; there's no separate `server/` or `web/` package.json anymore.
 
 ## Steps
 
-1. **Check env files exist** — `server/.env` and `web/.env`. If missing, copy from `.env.example` in each and tell the user to fill in `DATABASE_URL`/`DIRECT_URL` (Supabase) and `JWT_SECRET` in `server/.env` before continuing. Don't invent values for these.
-2. **Server**:
+1. **Check the root `.env` exists** — one file at the repo root (not `server/.env` / `web/.env`). If missing, copy from the root `.env.example` and tell the user to fill in `DATABASE_URL`/`DIRECT_URL` (Supabase) and `JWT_SECRET` before continuing. Don't invent values. Other vars in `.env.example`: `PORT` (defaults 4000), `SERVER_PUBLIC_URL`, `STOREFRONT_URL`, seed admin credentials (`SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD`), eSewa UAT defaults (`ESEWA_*`), bank transfer placeholders (`BANK_*`), and `VITE_API_URL` (only needed in local dev since the web app and API run on different ports — leave unset in production).
+2. **Install once, from the repo root**:
    ```
-   cd server && npm install   # only if node_modules missing or package.json changed
-   npx prisma generate        # only if schema.prisma changed since last generate
-   npm run dev                # ts-node-dev, http://localhost:4000
+   npm install        # only if node_modules missing or package.json changed — installs both server and web deps, and runs postinstall (prisma generate)
    ```
-   Confirm it's up: `curl -sf http://localhost:4000/api/health` should return `{"ok":true}`.
-3. **Web app**:
+3. **Start both dev servers together**:
    ```
-   cd web && npm install      # only if needed
-   npm run dev                # vite, http://localhost:5174
+   npm run dev         # runs `concurrently` for npm:dev:server (ts-node-dev, :4000) and npm:dev:web (vite, :5173)
    ```
-4. Run both as background tasks (they're long-running) rather than foreground — use `run_in_background` or the Monitor tool, not a blocking call, so the session stays usable.
-5. If this is a fresh database (no seed data), run from `server/`: `npx prisma migrate deploy` then `npx prisma db seed`. Seeded logins: `admin@stocksync.local` / `ChangeMe123!`, `cashier@stocksync.local` / `Cashier123!` (or whatever `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` were set to).
+   Individual pieces also exist if you need just one: `npm run dev:server` or `npm run dev:web`.
+4. Run `npm run dev` as a background task (it's long-running) rather than foreground — use `run_in_background` or the Monitor tool, not a blocking call, so the session stays usable.
+5. Confirm the server is up: `curl -sf http://localhost:4000/api/health` should return `{"ok":true}`.
+6. If this is a fresh database (no seed data), from the repo root: `npx prisma migrate deploy` (or `npm run prisma:migrate` for a dev migration) then `npx prisma db seed` (or `npm run prisma:seed`). The Prisma schema path is `server/prisma/schema.prisma` (set via the `"prisma"` key in root `package.json`), so these commands work from the repo root without `cd`-ing into `server/`. Seeded logins: `admin@stocksync.local` / `ChangeMe123!`, `cashier@stocksync.local` / `Cashier123!` (or whatever `SEED_ADMIN_EMAIL`/`SEED_ADMIN_PASSWORD` were set to).
 
 ## After startup
 
-Tell the user both URLs and the seeded admin login. If they're about to test checkout, mention eSewa defaults to the UAT sandbox (`EPAYTEST` merchant) unless real credentials are set in `server/.env`.
+Tell the user both URLs (`http://localhost:4000` API, `http://localhost:5173` web) and the seeded admin login. If they're about to test checkout, mention eSewa defaults to the UAT sandbox (`EPAYTEST` merchant) unless real credentials are set in the root `.env`.
