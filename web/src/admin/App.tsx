@@ -1,4 +1,5 @@
-import { NavLink, Route, Routes, Navigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import "./admin.css";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { ProtectedRoute } from "./routes/ProtectedRoute";
@@ -16,6 +17,15 @@ import Orders from "./pages/Orders";
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
+  const location = useLocation();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Close the off-canvas sidebar on every navigation (mobile/tablet only - the
+  // className has no effect on desktop where the sidebar is always visible).
+  useEffect(() => {
+    setSidebarOpen(false);
+  }, [location.pathname]);
+
   if (!user) return <div className="admin-app">{children}</div>;
 
   const links = [
@@ -34,7 +44,19 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="admin-app">
       <div className="layout">
-        <aside className="sidebar">
+        <button
+          type="button"
+          className="sidebar-toggle"
+          aria-label={sidebarOpen ? "Close menu" : "Open menu"}
+          aria-expanded={sidebarOpen}
+          onClick={() => setSidebarOpen((v) => !v)}
+        >
+          <span />
+          <span />
+          <span />
+        </button>
+        {sidebarOpen && <div className="sidebar-backdrop" onClick={() => setSidebarOpen(false)} />}
+        <aside className={`sidebar${sidebarOpen ? " open" : ""}`}>
           <h1>StockSync Pro</h1>
           <nav>
             {links

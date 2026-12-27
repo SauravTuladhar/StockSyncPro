@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { formatCurrency } from "../../lib/currency";
+import { SkeletonCard } from "../../lib/skeleton";
 
 interface Category { id: string; name: string; children: Category[] }
 interface Product {
@@ -17,8 +18,8 @@ const badgeClass = (status: string) => (status === "In Stock" ? "in" : status ==
 export default function Home() {
   const [params] = useSearchParams();
   const search = params.get("search") ?? "";
-  const [categories, setCategories] = useState<Category[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<Category[] | null>(null);
+  const [products, setProducts] = useState<Product[] | null>(null);
 
   useEffect(() => {
     api.get("/categories").then((res) => setCategories(res.data));
@@ -29,12 +30,23 @@ export default function Home() {
   }, [search]);
 
   return (
-    <div>
+    <div className="fade-in">
       <h1>Shop</h1>
 
       {search && <p>Search results for "{search}"</p>}
 
-      {!search && categories.length > 0 && (
+      {!search && categories === null && (
+        <>
+          <h2>Categories</h2>
+          <div className="category-grid" style={{ marginBottom: "var(--space-8)" }}>
+            {Array.from({ length: 6 }).map((_, i) => (
+              <SkeletonCard key={i} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {!search && categories !== null && categories.length > 0 && (
         <>
           <h2>Categories</h2>
           <div className="category-grid" style={{ marginBottom: "var(--space-8)" }}>
@@ -49,17 +61,20 @@ export default function Home() {
 
       <h2>All Products</h2>
       <div className="product-grid">
-        {products.map((p) => (
-          <Link key={p.id} to={`/product/${p.id}`} className="product-card">
-            <img src={p.primaryImage ?? "https://placehold.co/300x300?text=No+Image"} alt={p.name} />
-            <div className="body">
-              <p className="name">{p.name}</p>
-              <p className="price">{formatCurrency(p.price)}</p>
-              <span className={`badge ${badgeClass(p.stockStatus)}`}>{p.stockStatus}</span>
-            </div>
-          </Link>
-        ))}
-        {products.length === 0 && <p>No products yet.</p>}
+        {products === null &&
+          Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)}
+        {products !== null &&
+          products.map((p) => (
+            <Link key={p.id} to={`/product/${p.id}`} className="product-card">
+              <img src={p.primaryImage ?? "https://placehold.co/300x300?text=No+Image"} alt={p.name} />
+              <div className="body">
+                <p className="name">{p.name}</p>
+                <p className="price">{formatCurrency(p.price)}</p>
+                <span className={`badge ${badgeClass(p.stockStatus)}`}>{p.stockStatus}</span>
+              </div>
+            </Link>
+          ))}
+        {products !== null && products.length === 0 && <p>No products yet.</p>}
       </div>
     </div>
   );

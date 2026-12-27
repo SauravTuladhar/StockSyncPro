@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../../lib/toast";
 
 export default function Login() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const toast = useToast();
   const [email, setEmail] = useState("admin@stocksync.local");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -17,12 +19,13 @@ export default function Login() {
       navigate("/admin");
     } catch {
       setError("Invalid email or password");
+      toast.error("Invalid email or password");
     }
   };
 
   return (
     <div className="login-page">
-      <form className="login-box" onSubmit={onSubmit}>
+      <form className="login-box slide-up" onSubmit={onSubmit}>
         <h1>StockSync Pro</h1>
         <label>
           Email

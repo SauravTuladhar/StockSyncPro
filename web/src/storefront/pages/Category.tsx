@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { formatCurrency } from "../../lib/currency";
+import { SkeletonCard } from "../../lib/skeleton";
 
 interface CategoryNode { id: string; name: string; children: CategoryNode[] }
 interface Product {
@@ -25,8 +26,8 @@ const badgeClass = (status: string) => (status === "In Stock" ? "in" : status ==
 
 export default function Category() {
   const { id } = useParams<{ id: string }>();
-  const [tree, setTree] = useState<CategoryNode[]>([]);
-  const [products, setProducts] = useState<Product[]>([]);
+  const [tree, setTree] = useState<CategoryNode[] | null>(null);
+  const [products, setProducts] = useState<Product[] | null>(null);
 
   useEffect(() => {
     api.get("/categories").then((res) => setTree(res.data));
@@ -37,10 +38,10 @@ export default function Category() {
     api.get("/products", { params: { categoryId: id, pageSize: 48 } }).then((res) => setProducts(res.data.products));
   }, [id]);
 
-  const current = id ? findCategory(tree, id) : null;
+  const current = id && tree ? findCategory(tree, id) : null;
 
   return (
-    <div>
+    <div className="fade-in">
       <p className="breadcrumb">
         <Link to="/">Shop</Link> / {current?.name ?? "Category"}
       </p>
@@ -57,17 +58,20 @@ export default function Category() {
       )}
 
       <div className="product-grid">
-        {products.map((p) => (
-          <Link key={p.id} to={`/product/${p.id}`} className="product-card">
-            <img src={p.primaryImage ?? "https://placehold.co/300x300?text=No+Image"} alt={p.name} />
-            <div className="body">
-              <p className="name">{p.name}</p>
-              <p className="price">{formatCurrency(p.price)}</p>
-              <span className={`badge ${badgeClass(p.stockStatus)}`}>{p.stockStatus}</span>
-            </div>
-          </Link>
-        ))}
-        {products.length === 0 && <p>No products in this category yet.</p>}
+        {products === null &&
+          Array.from({ length: 8 }).map((_, i) => <SkeletonCard key={i} />)}
+        {products !== null &&
+          products.map((p) => (
+            <Link key={p.id} to={`/product/${p.id}`} className="product-card">
+              <img src={p.primaryImage ?? "https://placehold.co/300x300?text=No+Image"} alt={p.name} />
+              <div className="body">
+                <p className="name">{p.name}</p>
+                <p className="price">{formatCurrency(p.price)}</p>
+                <span className={`badge ${badgeClass(p.stockStatus)}`}>{p.stockStatus}</span>
+              </div>
+            </Link>
+          ))}
+        {products !== null && products.length === 0 && <p>No products in this category yet.</p>}
       </div>
     </div>
   );

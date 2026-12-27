@@ -3,12 +3,14 @@ import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useCart } from "../context/CartContext";
 import { formatCurrency } from "../../lib/currency";
+import { useToast } from "../../lib/toast";
 
 type PaymentMethod = "COD" | "ESEWA" | "BANK_TRANSFER";
 
 export default function Checkout() {
   const { items, subtotal } = useCart();
   const navigate = useNavigate();
+  const toast = useToast();
   const [params] = useSearchParams();
   const [form, setForm] = useState({ customerName: "", email: "", phone: "", shippingAddress: "" });
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("COD");
@@ -19,8 +21,11 @@ export default function Checkout() {
 
   useEffect(() => {
     if (params.get("error") === "payment_failed") {
-      setError("Payment was not completed. Your order was cancelled and stock was released — please try again.");
+      const message = "Payment was not completed. Your order was cancelled and stock was released — please try again.";
+      setError(message);
+      toast.error(message);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [params]);
 
   useEffect(() => {
@@ -49,7 +54,9 @@ export default function Checkout() {
 
       navigate(`/order/${data.order.id}?email=${encodeURIComponent(form.email)}`);
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Checkout failed");
+      const message = err.response?.data?.error ?? "Checkout failed";
+      setError(message);
+      toast.error(message);
     } finally {
       setSubmitting(false);
     }
@@ -57,7 +64,7 @@ export default function Checkout() {
 
   if (esewaForm) {
     return (
-      <div>
+      <div className="fade-in">
         <h1>Redirecting to eSewa…</h1>
         <p>Please wait while we take you to eSewa to complete your payment.</p>
         <form ref={formRef} action={esewaForm.formUrl} method="POST" style={{ display: "none" }}>
@@ -70,7 +77,7 @@ export default function Checkout() {
   }
 
   return (
-    <div>
+    <div className="fade-in">
       <h1>Checkout</h1>
       <div className="product-detail">
         <form className="card" onSubmit={onSubmit}>

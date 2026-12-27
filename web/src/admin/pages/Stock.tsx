@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../../lib/toast";
+import { SkeletonTable } from "../../lib/skeleton";
 
 interface Location { id: string; name: string }
 interface Product { id: string; name: string; sku: string; minStock: number }
@@ -9,13 +11,14 @@ interface StockRow { id: string; quantity: number; product: Product; location: L
 export default function Stock() {
   const { user } = useAuth();
   const canWrite = user?.role === "ADMIN" || user?.role === "MANAGER";
-  const [stock, setStock] = useState<StockRow[]>([]);
+  const [stock, setStock] = useState<StockRow[] | null>(null);
   const [locations, setLocations] = useState<Location[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [locationFilter, setLocationFilter] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
   const [adjust, setAdjust] = useState({ productId: "", locationId: "", quantity: "", reason: "" });
   const [error, setError] = useState("");
+  const toast = useToast();
 
   const load = () => {
     const params: Record<string, string> = {};
@@ -42,14 +45,17 @@ export default function Stock() {
         reason: adjust.reason || undefined,
       });
       setAdjust({ productId: "", locationId: "", quantity: "", reason: "" });
+      toast.success("Stock adjusted");
       load();
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Adjustment failed");
+      const message = err.response?.data?.error ?? "Adjustment failed";
+      setError(message);
+      toast.error(message);
     }
   };
 
   return (
-    <div>
+    <div className="fade-in">
       <h2>Stock</h2>
 
       <div className="inline">
@@ -92,33 +98,37 @@ export default function Stock() {
       )}
       {error && <p className="error-text">{error}</p>}
 
-      <table>
-        <thead>
-          <tr>
-            <th>Product</th>
-            <th>SKU</th>
-            <th>Location</th>
-            <th>Quantity</th>
-            <th>Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {stock.map((s) => {
-            const low = s.quantity <= (s.product.minStock ?? 0);
-            return (
-              <tr key={s.id}>
-                <td>{s.product.name}</td>
-                <td>{s.product.sku}</td>
-                <td>{s.location.name}</td>
-                <td>{s.quantity}</td>
-                <td>
-                  <span className={`badge ${low ? "low" : "ok"}`}>{low ? "Low Stock" : "In Stock"}</span>
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+      {stock === null ? (
+        <SkeletonTable rows={5} cols={5} />
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Product</th>
+              <th>SKU</th>
+              <th>Location</th>
+              <th>Quantity</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {stock.map((s) => {
+              const low = s.quantity <= (s.product.minStock ?? 0);
+              return (
+                <tr key={s.id}>
+                  <td>{s.product.name}</td>
+                  <td>{s.product.sku}</td>
+                  <td>{s.location.name}</td>
+                  <td>{s.quantity}</td>
+                  <td>
+                    <span className={`badge ${low ? "low" : "ok"}`}>{low ? "Low Stock" : "In Stock"}</span>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
     </div>
   );
 }

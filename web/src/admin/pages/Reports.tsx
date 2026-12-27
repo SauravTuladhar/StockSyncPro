@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { formatCurrency } from "../../lib/currency";
+import { SkeletonTable } from "../../lib/skeleton";
 
 interface ProfitLoss {
   revenue: number;
@@ -22,9 +23,14 @@ export default function Reports() {
   const [to, setTo] = useState("");
   const [pl, setPl] = useState<ProfitLoss | null>(null);
   const [valuation, setValuation] = useState<StockValuation | null>(null);
+  const [plLoading, setPlLoading] = useState(false);
 
   const loadPl = () => {
-    api.get("/reports/profit-loss", { params: { from: from || undefined, to: to || undefined } }).then((res) => setPl(res.data));
+    setPlLoading(true);
+    api
+      .get("/reports/profit-loss", { params: { from: from || undefined, to: to || undefined } })
+      .then((res) => setPl(res.data))
+      .finally(() => setPlLoading(false));
   };
 
   useEffect(() => {
@@ -33,7 +39,7 @@ export default function Reports() {
   }, []);
 
   return (
-    <div>
+    <div className="fade-in">
       <h2>Reports</h2>
 
       <div className="card">
@@ -41,7 +47,7 @@ export default function Reports() {
         <div className="inline">
           <label>From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
           <label>To <input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
-          <button type="button" onClick={loadPl}>Run</button>
+          <button type="button" onClick={loadPl} disabled={plLoading}>{plLoading ? "Running…" : "Run"}</button>
         </div>
         {pl && (
           <table>
@@ -70,7 +76,7 @@ export default function Reports() {
 
       <div className="card" style={{ marginTop: "var(--space-4)" }}>
         <h3>Stock Valuation</h3>
-        {!valuation && <div className="empty-state">Loading…</div>}
+        {!valuation && <SkeletonTable rows={4} cols={5} />}
         {valuation && (
           <>
             <p>

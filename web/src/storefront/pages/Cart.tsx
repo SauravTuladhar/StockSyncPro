@@ -1,14 +1,22 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useCart } from "../context/CartContext";
 import { formatCurrency } from "../../lib/currency";
+import { useConfirm } from "../../lib/confirm";
 
 export default function Cart() {
   const { items, updateQuantity, removeItem, subtotal } = useCart();
   const navigate = useNavigate();
+  const confirm = useConfirm();
+
+  const onRemove = async (productId: string) => {
+    const ok = await confirm({ message: "Remove this item from your cart?", danger: true, confirmLabel: "Remove" });
+    if (!ok) return;
+    removeItem(productId);
+  };
 
   if (items.length === 0) {
     return (
-      <div>
+      <div className="fade-in">
         <h1>Your Cart</h1>
         <p>Your cart is empty. <Link to="/">Continue shopping</Link>.</p>
       </div>
@@ -16,7 +24,7 @@ export default function Cart() {
   }
 
   return (
-    <div>
+    <div className="fade-in">
       <h1>Your Cart</h1>
       <div className="card">
         {items.map((item) => (
@@ -36,7 +44,7 @@ export default function Cart() {
                 onChange={(e) => updateQuantity(item.productId, Number(e.target.value))}
               />
               <strong>{formatCurrency(item.price * item.quantity)}</strong>
-              <button className="danger" onClick={() => removeItem(item.productId)}>Remove</button>
+              <button className="danger" onClick={() => onRemove(item.productId)}>Remove</button>
             </div>
           </div>
         ))}

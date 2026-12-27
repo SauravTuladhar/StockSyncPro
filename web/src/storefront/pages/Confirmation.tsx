@@ -62,7 +62,7 @@ export default function Confirmation() {
   if (!order) return <p>Loading…</p>;
 
   return (
-    <div>
+    <div className="slide-up">
       <h1>Thank you, {order.customerName}!</h1>
       <div className="card">
         <p>

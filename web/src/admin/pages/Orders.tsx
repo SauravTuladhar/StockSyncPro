@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { formatCurrency } from "../../lib/currency";
+import { useToast } from "../../lib/toast";
 
 interface Product { id: string; name: string }
 interface OrderItem { id: string; quantity: number; unitPrice: string; product: Product }
@@ -20,6 +21,7 @@ interface Order {
 }
 
 export default function Orders() {
+  const toast = useToast();
   const [orders, setOrders] = useState<Order[]>([]);
   const [statusFilter, setStatusFilter] = useState("");
   const [error, setError] = useState("");
@@ -34,8 +36,11 @@ export default function Orders() {
     try {
       await api.put(`/orders/${id}/status`, { status });
       load();
+      toast.success(status === "FULFILLED" ? "Order marked as fulfilled" : "Order cancelled");
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Failed to update order");
+      const message = err.response?.data?.error ?? "Failed to update order";
+      setError(message);
+      toast.error(message);
     }
   };
 
@@ -44,13 +49,16 @@ export default function Orders() {
     try {
       await api.put(`/orders/${id}/payment-status`, { paymentStatus: "PAID" });
       load();
+      toast.success("Payment marked as received");
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Failed to update payment status");
+      const message = err.response?.data?.error ?? "Failed to update payment status";
+      setError(message);
+      toast.error(message);
     }
   };
 
   return (
-    <div>
+    <div className="fade-in">
       <h2>Online Orders</h2>
 
       <div className="inline">

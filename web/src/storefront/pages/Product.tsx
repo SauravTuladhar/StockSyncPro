@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { api } from "../api/client";
 import { useCart } from "../context/CartContext";
 import { formatCurrency } from "../../lib/currency";
+import { Skeleton, SkeletonText } from "../../lib/skeleton";
+import { useToast } from "../../lib/toast";
 
 interface Review { id: string; customerName: string; rating: number; comment?: string | null; createdAt: string }
 interface ProductImage { id: string; url: string }
@@ -23,6 +25,7 @@ const badgeClass = (status: string) => (status === "In Stock" ? "in" : status ==
 export default function Product() {
   const { id } = useParams<{ id: string }>();
   const { addItem } = useCart();
+  const toast = useToast();
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [activeImage, setActiveImage] = useState<string | null>(null);
   const [added, setAdded] = useState(false);
@@ -39,11 +42,30 @@ export default function Product() {
 
   useEffect(load, [id]);
 
-  if (!product) return <p>Loading…</p>;
+  if (!product) {
+    return (
+      <div className="fade-in">
+        <Skeleton height="1em" width="40%" />
+        <div className="product-detail" style={{ marginTop: "var(--space-4)" }}>
+          <Skeleton height="400px" />
+          <div>
+            <Skeleton height="2em" width="70%" />
+            <div style={{ marginTop: "var(--space-3)" }}>
+              <Skeleton height="1.5em" width="30%" />
+            </div>
+            <div style={{ marginTop: "var(--space-3)" }}>
+              <SkeletonText lines={4} />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const onAddToCart = () => {
     addItem({ productId: product.id, name: product.name, price: Number(product.price), imageUrl: activeImage });
     setAdded(true);
+    toast.success("Added to cart");
     setTimeout(() => setAdded(false), 1500);
   };
 
@@ -54,13 +76,16 @@ export default function Product() {
       await api.post(`/products/${product.id}/reviews`, reviewForm);
       setReviewForm({ customerName: "", rating: 5, comment: "" });
       load();
+      toast.success("Review submitted");
     } catch (err: any) {
-      setReviewError(err.response?.data?.error ?? "Failed to submit review");
+      const message = err.response?.data?.error ?? "Failed to submit review";
+      setReviewError(message);
+      toast.error(message);
     }
   };
 
   return (
-    <div>
+    <div className="fade-in">
       <p className="breadcrumb">
         <Link to="/">Shop</Link>
         {product.category && (

@@ -1,6 +1,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
+import { SkeletonTable } from "../../lib/skeleton";
 
 interface Category { id: string; name: string; parentId?: string | null }
 
@@ -8,8 +11,10 @@ const empty = { name: "", parentId: "" };
 
 export default function Categories() {
   const { user } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const canWrite = user?.role === "ADMIN" || user?.role === "MANAGER";
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<Category[] | null>(null);
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -30,8 +35,11 @@ export default function Categories() {
       });
       setForm(empty);
       load();
+      toast.success("Category created");
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Failed to save category");
+      const message = err.response?.data?.error ?? "Failed to save category";
+      setError(message);
+      toast.error(message);
     }
   };
 
@@ -54,25 +62,30 @@ export default function Categories() {
       });
       cancelEdit();
       load();
+      toast.success("Category updated");
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Failed to save category");
+      const message = err.response?.data?.error ?? "Failed to save category";
+      setError(message);
+      toast.error(message);
     }
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this category?")) return;
+    const ok = await confirm({ message: "Delete this category?", danger: true, confirmLabel: "Delete" });
+    if (!ok) return;
     try {
       await api.delete(`/categories/${id}`);
       load();
+      toast.success("Category deleted");
     } catch (err: any) {
-      alert(err.response?.data?.error ?? "Failed to delete category");
+      toast.error(err.response?.data?.error ?? "Failed to delete category");
     }
   };
 
-  const parentName = (parentId?: string | null) => categories.find((c) => c.id === parentId)?.name ?? "—";
+  const parentName = (parentId?: string | null) => (categories ?? []).find((c) => c.id === parentId)?.name ?? "—";
 
   return (
-    <div>
+    <div className="fade-in">
       <h2>Categories</h2>
 
       {canWrite && (
@@ -80,7 +93,7 @@ export default function Categories() {
           <input placeholder="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           <select value={form.parentId} onChange={(e) => setForm({ ...form, parentId: e.target.value })}>
             <option value="">No parent</option>
-            {categories.map((c) => (
+            {(categories ?? []).map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
@@ -89,6 +102,9 @@ export default function Categories() {
       )}
       {error && <p className="error-text">{error}</p>}
 
+      {categories === null && <SkeletonTable rows={5} cols={canWrite ? 3 : 2} />}
+
+      {categories !== null && (
       <table>
         <thead>
           <tr>
@@ -136,6 +152,7 @@ export default function Categories() {
           ))}
         </tbody>
       </table>
+      )}
     </div>
   );
 }

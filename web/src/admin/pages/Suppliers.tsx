@@ -1,6 +1,9 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
+import { SkeletonTable } from "../../lib/skeleton";
 
 interface Supplier {
   id: string;
@@ -15,8 +18,10 @@ const empty = { name: "", contactName: "", email: "", phone: "", leadTimeDays: "
 
 export default function Suppliers() {
   const { user } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const canWrite = user?.role === "ADMIN" || user?.role === "MANAGER";
-  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[] | null>(null);
   const [form, setForm] = useState(empty);
 
   const load = () => {
@@ -35,16 +40,19 @@ export default function Suppliers() {
     });
     setForm(empty);
     load();
+    toast.success("Supplier created");
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this supplier?")) return;
+    const ok = await confirm({ message: "Delete this supplier?", danger: true, confirmLabel: "Delete" });
+    if (!ok) return;
     await api.delete(`/suppliers/${id}`);
     load();
+    toast.success("Supplier deleted");
   };
 
   return (
-    <div>
+    <div className="fade-in">
       <h2>Suppliers</h2>
 
       {canWrite && (
@@ -58,6 +66,9 @@ export default function Suppliers() {
         </form>
       )}
 
+      {suppliers === null && <SkeletonTable rows={5} cols={canWrite ? 6 : 5} />}
+
+      {suppliers !== null && (
       <table>
         <thead>
           <tr>
@@ -86,6 +97,7 @@ export default function Suppliers() {
           ))}
         </tbody>
       </table>
+      )}
     </div>
   );
 }

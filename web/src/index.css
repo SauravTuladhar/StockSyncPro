@@ -34,7 +34,20 @@
   --space-8: 2rem;
 
   --transition-fast: 150ms ease;
+  --transition-base: 220ms ease;
+
+  --z-modal: 100;
+  --z-toast: 110;
 }
+
+/*
+ * Responsive breakpoints used consistently across admin.css / storefront.css
+ * (plain CSS custom properties can't be interpolated into @media conditions,
+ * so these are documented here rather than defined as tokens):
+ *   mobile: max-width: 640px
+ *   tablet: max-width: 1024px
+ *   laptop/desktop: default (no media query)
+ */
 
 body {
   margin: 0;
@@ -47,3 +60,121 @@ a { color: inherit; }
   outline: 2px solid var(--color-primary);
   outline-offset: 2px;
 }
+
+/* ---------- motion ---------- */
+
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes toast-in {
+  from { opacity: 0; transform: translateX(16px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+.fade-in { animation: fade-in var(--transition-base) both; }
+.slide-up { animation: slide-up var(--transition-base) both; }
+
+/* Motion is a visual nicety, not a signal anyone relies on - respect the user's OS preference. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- toasts ---------- */
+
+.toast-stack {
+  position: fixed;
+  top: var(--space-4);
+  right: var(--space-4);
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-width: min(360px, calc(100vw - 2 * var(--space-4)));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-lg);
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: #fff;
+  animation: toast-in var(--transition-base) both;
+}
+.toast-success { background: var(--color-success); }
+.toast-error { background: var(--color-danger); }
+.toast-info { background: var(--color-primary); }
+.toast-close {
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 1.1rem;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.85;
+  padding: 0;
+}
+.toast-close:hover { opacity: 1; }
+
+/* ---------- modal / confirm dialog ---------- */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 18, 28, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-4);
+  z-index: var(--z-modal);
+  animation: fade-in var(--transition-fast) both;
+}
+.modal-dialog {
+  background: var(--color-surface);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-6);
+  width: 100%;
+  max-width: 420px;
+  animation: scale-in var(--transition-base) both;
+}
+.modal-dialog h3 { margin: 0 0 var(--space-2); }
+.modal-dialog p { margin: 0 0 var(--space-4); color: var(--color-text-muted); }
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ---------- skeleton loaders ---------- */
+
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(90deg, var(--color-border) 25%, #eef0f4 50%, var(--color-border) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+.skeleton-text { display: flex; flex-direction: column; gap: var(--space-2); }
+.skeleton-table .skeleton { height: 1em; }
+.skeleton-card { display: flex; flex-direction: column; gap: var(--space-2); }

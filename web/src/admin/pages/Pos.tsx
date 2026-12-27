@@ -2,6 +2,8 @@ import { FormEvent, useEffect, useState } from "react";
 import { api } from "../api/client";
 import BarcodeScanner from "../components/BarcodeScanner";
 import { formatCurrency } from "../../lib/currency";
+import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
 
 interface Location { id: string; name: string }
 interface Product { id: string; name: string; sku: string; barcode?: string | null; price: string }
@@ -17,6 +19,8 @@ interface Sale {
 }
 
 export default function Pos() {
+  const toast = useToast();
+  const confirm = useConfirm();
   const [locations, setLocations] = useState<Location[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [locationId, setLocationId] = useState("");
@@ -101,19 +105,23 @@ export default function Pos() {
       setDiscount("0");
       setTax("0");
       loadSales();
+      toast.success("Sale completed");
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Checkout failed");
+      const message = err.response?.data?.error ?? "Checkout failed";
+      setError(message);
+      toast.error(message);
     }
   };
 
   const returnSale = async (id: string) => {
-    if (!confirm("Return this entire sale?")) return;
+    const ok = await confirm({ message: "Return this entire sale?", danger: true, confirmLabel: "Return" });
+    if (!ok) return;
     await api.post(`/sales/${id}/return`);
     loadSales();
   };
 
   return (
-    <div>
+    <div className="fade-in">
       <h2>Point of Sale</h2>
       <div className="pos-grid">
         <div>

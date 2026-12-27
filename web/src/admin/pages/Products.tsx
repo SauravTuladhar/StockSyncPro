@@ -3,6 +3,9 @@ import { api } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import BarcodeScanner from "../components/BarcodeScanner";
 import { formatCurrency } from "../../lib/currency";
+import { useToast } from "../../lib/toast";
+import { useConfirm } from "../../lib/confirm";
+import { SkeletonTable } from "../../lib/skeleton";
 
 interface Category { id: string; name: string }
 interface Supplier { id: string; name: string }
@@ -24,6 +27,7 @@ interface Product {
 const empty = { sku: "", barcode: "", name: "", description: "", price: "", cost: "", categoryId: "", supplierId: "", minStock: "0", reorderPoint: "0" };
 
 function ImageManager({ product, onChange }: { product: Product; onChange: () => void }) {
+  const toast = useToast();
   const [url, setUrl] = useState("");
   const [error, setError] = useState("");
 
@@ -34,14 +38,18 @@ function ImageManager({ product, onChange }: { product: Product; onChange: () =>
       await api.post(`/products/${product.id}/images`, { url, position: product.images.length });
       setUrl("");
       onChange();
+      toast.success("Image added");
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Failed to add image");
+      const message = err.response?.data?.error ?? "Failed to add image";
+      setError(message);
+      toast.error(message);
     }
   };
 
   const removeImage = async (imageId: string) => {
     await api.delete(`/products/${product.id}/images/${imageId}`);
     onChange();
+    toast.success("Image removed");
   };
 
   return (
@@ -66,8 +74,10 @@ function ImageManager({ product, onChange }: { product: Product; onChange: () =>
 
 export default function Products() {
   const { user } = useAuth();
+  const toast = useToast();
+  const confirm = useConfirm();
   const canWrite = user?.role === "ADMIN" || user?.role === "MANAGER";
-  const [products, setProducts] = useState<Product[]>([]);
+  const [products, setProducts] = useState<Product[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [form, setForm] = useState(empty);
@@ -101,19 +111,24 @@ export default function Products() {
       });
       setForm(empty);
       load();
+      toast.success("Product created");
     } catch (err: any) {
-      setError(err.response?.data?.error ?? "Failed to save product");
+      const message = err.response?.data?.error ?? "Failed to save product";
+      setError(message);
+      toast.error(message);
     }
   };
 
   const remove = async (id: string) => {
-    if (!confirm("Delete this product?")) return;
+    const ok = await confirm({ message: "Delete this product?", danger: true, confirmLabel: "Delete" });
+    if (!ok) return;
     await api.delete(`/products/${id}`);
     load();
+    toast.success("Product deleted");
   };
 
   return (
-    <div>
+    <div className="fade-in">
       <h2>Products</h2>
 
       {canWrite && (
@@ -143,6 +158,9 @@ export default function Products() {
       )}
       {error && <p className="error-text">{error}</p>}
 
+      {products === null && <SkeletonTable rows={5} cols={canWrite ? 9 : 8} />}
+
+      {products !== null && (
       <table>
         <thead>
           <tr>
@@ -190,6 +208,7 @@ export default function Products() {
           ))}
         </tbody>
       </table>
+      )}
 
       {scanning && (
         <BarcodeScanner

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
 import { formatCurrency } from "../../lib/currency";
+import { SkeletonCard } from "../../lib/skeleton";
 
 interface Summary {
   totalSalesToday: number;
@@ -19,34 +20,47 @@ export default function Dashboard() {
     api.get("/dashboard/summary").then((res) => setSummary(res.data));
   }, []);
 
-  if (!summary) return <p>Loading…</p>;
-
   return (
-    <div>
+    <div className="fade-in">
       <h2>Dashboard</h2>
       <div className="grid">
-        <div className="card">
-          <div className="stat-label">Sales Today</div>
-          <div className="stat">{formatCurrency(summary.totalSalesToday)}</div>
-        </div>
-        <div className="card">
-          <div className="stat-label">Transactions Today</div>
-          <div className="stat">{summary.transactionCountToday}</div>
-        </div>
-        <div className="card">
-          <div className="stat-label">Low Stock Items</div>
-          <div className="stat">{summary.lowStockAlerts.length}</div>
-        </div>
-        <div className="card">
-          <div className="stat-label">Expiring Soon</div>
-          <div className="stat">{summary.expiringBatches.length}</div>
-        </div>
-        <div className="card">
-          <div className="stat-label">Pending Online Orders</div>
-          <div className="stat">{summary.pendingOnlineOrders}</div>
-        </div>
+        {!summary && (
+          <>
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+            <SkeletonCard />
+          </>
+        )}
+        {summary && (
+          <>
+            <div className="card">
+              <div className="stat-label">Sales Today</div>
+              <div className="stat">{formatCurrency(summary.totalSalesToday)}</div>
+            </div>
+            <div className="card">
+              <div className="stat-label">Transactions Today</div>
+              <div className="stat">{summary.transactionCountToday}</div>
+            </div>
+            <div className="card">
+              <div className="stat-label">Low Stock Items</div>
+              <div className="stat">{summary.lowStockAlerts.length}</div>
+            </div>
+            <div className="card">
+              <div className="stat-label">Expiring Soon</div>
+              <div className="stat">{summary.expiringBatches.length}</div>
+            </div>
+            <div className="card">
+              <div className="stat-label">Pending Online Orders</div>
+              <div className="stat">{summary.pendingOnlineOrders}</div>
+            </div>
+          </>
+        )}
       </div>
 
+      {summary && (
+      <>
       <div className="grid">
         <div className="card">
           <h3>Payment Method Breakdown</h3>
@@ -115,6 +129,8 @@ export default function Dashboard() {
           </tbody>
         </table>
       </div>
+      </>
+      )}
     </div>
   );
 }
