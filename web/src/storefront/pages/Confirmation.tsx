@@ -11,6 +11,9 @@ interface Order {
   transactionUuid: string;
   customerName: string;
   shippingAddress: string;
+  subtotal: string;
+  discountAmount: string;
+  couponId: string | null;
   total: string;
   status: string;
   paymentMethod: "COD" | "ESEWA" | "BANK_TRANSFER";
@@ -78,6 +81,18 @@ export default function Confirmation() {
             <span>{formatCurrency(Number(i.unitPrice) * i.quantity)}</span>
           </div>
         ))}
+        {order.couponId && (
+          <>
+            <p style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>Subtotal</span>
+              <span>{formatCurrency(order.subtotal)}</span>
+            </p>
+            <p style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>Discount</span>
+              <span>−{formatCurrency(order.discountAmount)}</span>
+            </p>
+          </>
+        )}
         <p style={{ textAlign: "right", fontWeight: 700 }}>Total: {formatCurrency(order.total)}</p>
       </div>
 

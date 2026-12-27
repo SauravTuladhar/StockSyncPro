@@ -12,6 +12,9 @@ interface Order {
   email: string;
   phone?: string | null;
   shippingAddress: string;
+  subtotal: string;
+  discountAmount: string;
+  couponId: string | null;
   total: string;
   paymentMethod: "COD" | "ESEWA" | "BANK_TRANSFER";
   paymentStatus: "PENDING" | "PAID" | "FAILED";
@@ -101,7 +104,10 @@ export default function Orders() {
                   <div key={i.id}>{i.product.name} × {i.quantity}</div>
                 ))}
               </td>
-              <td>{formatCurrency(o.total)}</td>
+              <td>
+                {formatCurrency(o.total)}
+                {o.couponId && <><br /><small>−{formatCurrency(o.discountAmount)} coupon</small></>}
+              </td>
               <td>
                 {o.paymentMethod.replace("_", " ")}
                 <br />

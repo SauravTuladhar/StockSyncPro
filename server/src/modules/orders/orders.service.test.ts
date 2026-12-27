@@ -12,6 +12,7 @@ const { tx, prisma } = vi.hoisted(() => {
   const tx = {
     stock: { findUnique: vi.fn(), upsert: vi.fn() },
     stockMovement: { create: vi.fn() },
+    coupon: { updateMany: vi.fn() },
     order: { update: vi.fn() },
   };
   const prisma = {
@@ -120,5 +121,26 @@ describe("cancelAndRestock", () => {
 
     const data = tx.order.update.mock.calls[0][0].data;
     expect(data).not.toHaveProperty("paymentStatus");
+  });
+
+  it("releases the coupon's usage count when a coupon-discounted order is cancelled", async () => {
+    const order = { id: "order-4", status: OrderStatus.PENDING, locationId: "loc-1", couponId: "coupon-1", items: [] };
+    prisma.order.findUnique.mockResolvedValue(order);
+
+    await cancelAndRestock("order-4", "Cancelled by admin");
+
+    expect(tx.coupon.updateMany).toHaveBeenCalledWith({
+      where: { id: "coupon-1", usedCount: { gt: 0 } },
+      data: { usedCount: { decrement: 1 } },
+    });
+  });
+
+  it("does not touch Coupon at all for an order with no coupon", async () => {
+    const order = { id: "order-5", status: OrderStatus.PENDING, locationId: "loc-1", couponId: null, items: [] };
+    prisma.order.findUnique.mockResolvedValue(order);
+
+    await cancelAndRestock("order-5", "Cancelled by admin");
+
+    expect(tx.coupon.updateMany).not.toHaveBeenCalled();
   });
 });

@@ -34,6 +34,17 @@ export const cancelAndRestock = async (orderId: string, reason: string, userId?:
       });
     }
 
+    // A cancelled order never happened, so a coupon it used shouldn't still count against
+    // that coupon's usage limit - otherwise a maxUses coupon could be exhausted by orders
+    // that were placed and then immediately cancelled/failed. Guarded at >0 so a double
+    // cancellation (or any race) can't push usedCount negative.
+    if (order.couponId) {
+      await tx.coupon.updateMany({
+        where: { id: order.couponId, usedCount: { gt: 0 } },
+        data: { usedCount: { decrement: 1 } },
+      });
+    }
+
     return tx.order.update({
       where: { id: order.id },
       data: { status: OrderStatus.CANCELLED, ...(paymentStatus ? { paymentStatus } : {}) },

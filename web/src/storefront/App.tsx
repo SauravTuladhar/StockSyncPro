@@ -2,15 +2,20 @@ import { FormEvent, useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router-dom";
 import "./storefront.css";
 import { CartProvider, useCart } from "./context/CartContext";
+import { CustomerAuthProvider, useCustomerAuth } from "./context/CustomerAuthContext";
 import Home from "./pages/Home";
 import Category from "./pages/Category";
 import Product from "./pages/Product";
 import Cart from "./pages/Cart";
 import Checkout from "./pages/Checkout";
 import Confirmation from "./pages/Confirmation";
+import Login from "./pages/Login";
+import Signup from "./pages/Signup";
+import Account from "./pages/Account";
 
 function Header() {
   const { count } = useCart();
+  const { customer } = useCustomerAuth();
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
 
@@ -25,6 +30,7 @@ function Header() {
       <form onSubmit={onSearch}>
         <input type="search" placeholder="Search products…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </form>
+      <Link to="/account" className="cart-link">{customer ? `👤 ${customer.name.split(" ")[0]}` : "👤 Log In"}</Link>
       <Link to="/cart" className="cart-link">🛒 Cart ({count})</Link>
     </header>
   );
@@ -42,6 +48,9 @@ function AppRoutes() {
           <Route path="/cart" element={<Cart />} />
           <Route path="/checkout" element={<Checkout />} />
           <Route path="/order/:id" element={<Confirmation />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/signup" element={<Signup />} />
+          <Route path="/account" element={<Account />} />
         </Routes>
       </main>
     </div>
@@ -50,8 +59,10 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <CartProvider>
-      <AppRoutes />
-    </CartProvider>
+    <CustomerAuthProvider>
+      <CartProvider>
+        <AppRoutes />
+      </CartProvider>
+    </CustomerAuthProvider>
   );
 }

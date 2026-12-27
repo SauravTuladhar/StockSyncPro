@@ -10,5 +10,10 @@ export default defineConfig({
     environment: "node",
     include: ["server/src/**/*.{test,spec}.ts"],
     restoreMocks: true,
+    // middleware/auth.ts and middleware/customerAuth.ts read JWT_SECRET into a
+    // module-level const at import time, so it must be set before any test file's
+    // static import runs - test.env applies before that, unlike setting it in a
+    // beforeEach. Test-only value, unrelated to the real secret in .env.
+    env: { JWT_SECRET: "test-secret-do-not-use-in-prod" },
   },
 });

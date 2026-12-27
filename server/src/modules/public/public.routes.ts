@@ -7,6 +7,8 @@ import { badRequest, notFound } from "../../utils/errors";
 import { computeStockStatus, generateOrderNumber, generateTransactionUuid } from "../../utils/stock";
 import { amountsMatch, buildEsewaPayment, checkEsewaStatus, verifyEsewaCallback } from "../payments/esewa";
 import { cancelAndRestock } from "../orders/orders.service";
+import { attachCustomerIfPresent } from "../../middleware/customerAuth";
+import { computeCouponDiscount, validateCouponForOrder } from "../../utils/coupons";
 
 export const publicRouter = Router();
 
@@ -135,6 +137,7 @@ const checkoutSchema = z.object({
   phone: z.string().optional(),
   shippingAddress: z.string().min(1),
   paymentMethod: z.nativeEnum(OrderPaymentMethod).default(OrderPaymentMethod.COD),
+  couponCode: z.string().min(1).optional(),
   items: z
     .array(z.object({ productId: z.string().uuid(), quantity: z.number().int().positive() }))
     .min(1),
@@ -148,9 +151,37 @@ publicRouter.get("/payment-config", (_req, res) => {
   });
 });
 
-publicRouter.post("/orders", validateBody(checkoutSchema), async (req, res, next) => {
+const validateCouponSchema = z.object({
+  code: z.string().min(1),
+  subtotal: z.number().nonnegative(),
+});
+
+// Preview-only: does NOT consume a use. Actual redemption happens atomically inside
+// POST /orders's transaction, using the exact same discount math, so what a shopper
+// is shown here is guaranteed to match what they're charged.
+publicRouter.post("/coupons/validate", validateBody(validateCouponSchema), async (req, res, next) => {
   try {
-    const { customerName, email, phone, shippingAddress, paymentMethod, items } = req.body;
+    const { code, subtotal } = req.body;
+    const coupon = await prisma.coupon.findUnique({ where: { code: code.trim().toUpperCase() } });
+    if (!coupon) return next(badRequest("Invalid coupon code"));
+
+    const validationError = validateCouponForOrder(coupon, subtotal);
+    if (validationError) return next(badRequest(validationError));
+
+    res.json({ valid: true, code: coupon.code, discountAmount: computeCouponDiscount(coupon, subtotal) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+publicRouter.post("/orders", attachCustomerIfPresent, validateBody(checkoutSchema), async (req, res, next) => {
+  try {
+    const { customerName, email, phone, shippingAddress, paymentMethod, couponCode, items } = req.body;
+    // Optional: a logged-in customer's order gets linked via customerId (set by
+    // attachCustomerIfPresent when a valid customer bearer token is present), but this is
+    // purely additive - an anonymous request with no/invalid token still checks out exactly
+    // as before. Never require an account to buy.
+    const customerId = req.customer?.id;
 
     const fulfillmentLocation = await prisma.location.findFirst({ where: { isOnlineFulfillment: true } });
     if (!fulfillmentLocation) return next(badRequest("No online fulfillment location configured"));
@@ -194,18 +225,48 @@ publicRouter.post("/orders", validateBody(checkoutSchema), async (req, res, next
         lineItems.push({ productId: item.productId, quantity: item.quantity, unitPrice, lineTotal });
       }
 
+      let couponId: string | undefined;
+      let discountAmount = 0;
+
+      if (couponCode) {
+        const coupon = await tx.coupon.findUnique({ where: { code: couponCode.trim().toUpperCase() } });
+        if (!coupon) throw badRequest("Invalid coupon code");
+
+        const validationError = validateCouponForOrder(coupon, subtotal);
+        if (validationError) throw badRequest(validationError);
+
+        // Same atomic check-and-increment idiom as the stock guard above: the usage-limit
+        // check is evaluated by Postgres as part of this one UPDATE, so two concurrent
+        // checkouts racing the last use of a maxUses coupon can't both pass a stale read.
+        const redeemed = await tx.coupon.updateMany({
+          where: {
+            id: coupon.id,
+            isActive: true,
+            OR: [{ maxUses: null }, { usedCount: { lt: coupon.maxUses ?? undefined } }],
+          },
+          data: { usedCount: { increment: 1 } },
+        });
+        if (redeemed.count === 0) throw badRequest("This coupon has reached its usage limit");
+
+        couponId = coupon.id;
+        discountAmount = computeCouponDiscount(coupon, subtotal);
+      }
+
       return tx.order.create({
         data: {
           orderNumber: generateOrderNumber(),
           transactionUuid: generateTransactionUuid(),
           locationId: fulfillmentLocation.id,
+          customerId,
           customerName,
           email,
           phone,
           shippingAddress,
           paymentMethod,
           subtotal,
-          total: subtotal,
+          couponId,
+          discountAmount,
+          total: subtotal - discountAmount,
           items: { create: lineItems },
         },
         include: { items: { include: { product: true } } },

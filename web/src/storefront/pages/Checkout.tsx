@@ -1,14 +1,26 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
+import { customerApi } from "../api/customerClient";
 import { useCart } from "../context/CartContext";
+import { useCustomerAuth } from "../context/CustomerAuthContext";
 import { formatCurrency } from "../../lib/currency";
 import { useToast } from "../../lib/toast";
 
 type PaymentMethod = "COD" | "ESEWA" | "BANK_TRANSFER";
 
+interface SavedAddress {
+  id: string;
+  label: string | null;
+  fullName: string;
+  phone: string | null;
+  address: string;
+  isDefault: boolean;
+}
+
 export default function Checkout() {
   const { items, subtotal } = useCart();
+  const { customer } = useCustomerAuth();
   const navigate = useNavigate();
   const toast = useToast();
   const [params] = useSearchParams();
@@ -17,7 +29,32 @@ export default function Checkout() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [esewaForm, setEsewaForm] = useState<{ formUrl: string; fields: Record<string, string> } | null>(null);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>("");
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{ code: string; discountAmount: number } | null>(null);
+  const [couponError, setCouponError] = useState("");
+  const [couponChecking, setCouponChecking] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+
+  const discount = appliedCoupon?.discountAmount ?? 0;
+  const total = subtotal - discount;
+
+  // Logged-in shoppers get their details pre-filled (and a saved-address picker below),
+  // but a guest still gets the exact same blank form it always has - an account is an
+  // optional convenience here, never a requirement to check out.
+  useEffect(() => {
+    if (!customer) return;
+    setForm((f) => ({ ...f, customerName: customer.name, email: customer.email, phone: customer.phone ?? "" }));
+    customerApi.get("/me/addresses").then((res) => {
+      setSavedAddresses(res.data);
+      const def = res.data.find((a: SavedAddress) => a.isDefault) ?? res.data[0];
+      if (def) {
+        setSelectedAddressId(def.id);
+        setForm((f) => ({ ...f, shippingAddress: def.address }));
+      }
+    });
+  }, [customer]);
 
   useEffect(() => {
     if (params.get("error") === "payment_failed") {
@@ -34,6 +71,28 @@ export default function Checkout() {
 
   if (items.length === 0 && !esewaForm) return <Navigate to="/cart" replace />;
 
+  const applyCoupon = async () => {
+    if (!couponInput.trim()) return;
+    setCouponError("");
+    setCouponChecking(true);
+    try {
+      const { data } = await api.post("/coupons/validate", { code: couponInput.trim(), subtotal });
+      setAppliedCoupon({ code: data.code, discountAmount: data.discountAmount });
+      toast.success(`Coupon ${data.code} applied`);
+    } catch (err: any) {
+      setAppliedCoupon(null);
+      setCouponError(err.response?.data?.error ?? "Invalid coupon code");
+    } finally {
+      setCouponChecking(false);
+    }
+  };
+
+  const removeCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    setCouponError("");
+  };
+
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError("");
@@ -42,6 +101,7 @@ export default function Checkout() {
       const { data } = await api.post("/orders", {
         ...form,
         paymentMethod,
+        couponCode: appliedCoupon?.code,
         items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
       });
 
@@ -93,6 +153,27 @@ export default function Checkout() {
             Phone
             <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
           </label>
+          {savedAddresses.length > 0 && (
+            <label>
+              Use a saved address
+              <select
+                value={selectedAddressId}
+                onChange={(e) => {
+                  setSelectedAddressId(e.target.value);
+                  const addr = savedAddresses.find((a) => a.id === e.target.value);
+                  if (addr) setForm({ ...form, shippingAddress: addr.address });
+                }}
+              >
+                {savedAddresses.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label || "Address"} — {a.address.slice(0, 40)}
+                    {a.address.length > 40 ? "…" : ""}
+                  </option>
+                ))}
+                <option value="">Enter a different address</option>
+              </select>
+            </label>
+          )}
           <label>
             Shipping Address
             <textarea rows={3} value={form.shippingAddress} onChange={(e) => setForm({ ...form, shippingAddress: e.target.value })} required />
@@ -107,7 +188,7 @@ export default function Checkout() {
           </label>
           {error && <p className="error-text">{error}</p>}
           <button type="submit" disabled={submitting}>
-            {submitting ? "Placing order…" : `Place Order — ${formatCurrency(subtotal)}`}
+            {submitting ? "Placing order…" : `Place Order — ${formatCurrency(total)}`}
           </button>
         </form>
 
@@ -119,7 +200,39 @@ export default function Checkout() {
               <span>{formatCurrency(i.price * i.quantity)}</span>
             </div>
           ))}
-          <p style={{ textAlign: "right", fontWeight: 700 }}>Total: {formatCurrency(subtotal)}</p>
+
+          {appliedCoupon ? (
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0.5rem 0" }}>
+              <span>
+                Coupon <strong>{appliedCoupon.code}</strong> applied{" "}
+                <button type="button" className="secondary" onClick={removeCoupon}>Remove</button>
+              </span>
+            </div>
+          ) : (
+            <div style={{ display: "flex", gap: "0.5rem", padding: "0.5rem 0" }}>
+              <input
+                placeholder="Coupon code"
+                value={couponInput}
+                onChange={(e) => setCouponInput(e.target.value)}
+              />
+              <button type="button" className="secondary" disabled={couponChecking || !couponInput.trim()} onClick={applyCoupon}>
+                {couponChecking ? "Checking…" : "Apply"}
+              </button>
+            </div>
+          )}
+          {couponError && <p className="error-text">{couponError}</p>}
+
+          <p style={{ display: "flex", justifyContent: "space-between" }}>
+            <span>Subtotal</span>
+            <span>{formatCurrency(subtotal)}</span>
+          </p>
+          {discount > 0 && (
+            <p style={{ display: "flex", justifyContent: "space-between" }}>
+              <span>Discount</span>
+              <span>−{formatCurrency(discount)}</span>
+            </p>
+          )}
+          <p style={{ textAlign: "right", fontWeight: 700 }}>Total: {formatCurrency(total)}</p>
         </div>
       </div>
     </div>
