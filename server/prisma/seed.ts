@@ -71,16 +71,17 @@ async function main() {
   );
 
   for (const product of products) {
-    await prisma.stock.upsert({
-      where: { productId_locationId: { productId: product.id, locationId: mainStore.id } },
-      update: {},
-      create: { productId: product.id, locationId: mainStore.id, quantity: 50 },
-    });
-    await prisma.stock.upsert({
-      where: { productId_locationId: { productId: product.id, locationId: warehouse.id } },
-      update: {},
-      create: { productId: product.id, locationId: warehouse.id, quantity: 200 },
-    });
+    // These seed products never have variants, so every Stock row here has variantId: null -
+    // findFirst + create/update replaces the old composite-unique upsert (see
+    // server/src/utils/stock.ts's findStockRow/incrementStock for the same pattern used
+    // elsewhere; this script doesn't import app code, so it's inlined here).
+    for (const locationId of [mainStore.id, warehouse.id]) {
+      const existing = await prisma.stock.findFirst({ where: { productId: product.id, variantId: null, locationId } });
+      if (existing) continue;
+      await prisma.stock.create({
+        data: { productId: product.id, locationId, quantity: locationId === mainStore.id ? 50 : 200 },
+      });
+    }
   }
 
   const imagesBySku: Record<string, string> = {

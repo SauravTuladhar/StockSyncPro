@@ -1,5 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { computeStockStatus, generateOrderNumber, generateTransactionUuid } from "./stock";
+import { describe, expect, it, vi } from "vitest";
+import { Prisma } from "@prisma/client";
+import { computeStockStatus, findStockRow, generateOrderNumber, generateTransactionUuid, incrementStock } from "./stock";
+
+const fakeTx = () => ({
+  stock: { findFirst: vi.fn(), updateMany: vi.fn(), create: vi.fn() },
+});
 
 describe("computeStockStatus", () => {
   it("is 'Out of Stock' when quantity is zero", () => {
@@ -37,6 +42,68 @@ describe("generateOrderNumber", () => {
   it("generates distinct values across calls", () => {
     const numbers = new Set(Array.from({ length: 20 }, () => generateOrderNumber()));
     expect(numbers.size).toBe(20);
+  });
+});
+
+describe("findStockRow", () => {
+  it("normalizes a missing variantId to null so the lookup matches a variant-less row", async () => {
+    const tx = fakeTx();
+    tx.stock.findFirst.mockResolvedValue({ id: "stock-1" });
+
+    await findStockRow(tx as any, { productId: "p1", locationId: "l1" });
+
+    expect(tx.stock.findFirst).toHaveBeenCalledWith({ where: { productId: "p1", variantId: null, locationId: "l1" } });
+  });
+});
+
+describe("incrementStock", () => {
+  it("increments an existing row via the atomic updateMany guard, without creating a new one", async () => {
+    const tx = fakeTx();
+    tx.stock.updateMany.mockResolvedValue({ count: 1 });
+    tx.stock.findFirst.mockResolvedValue({ id: "stock-1", quantity: 15 });
+
+    const result = await incrementStock(tx as any, { productId: "p1", locationId: "l1" }, 5);
+
+    expect(tx.stock.updateMany).toHaveBeenCalledWith({
+      where: { productId: "p1", variantId: null, locationId: "l1" },
+      data: { quantity: { increment: 5 } },
+    });
+    expect(tx.stock.create).not.toHaveBeenCalled();
+    expect(result).toEqual({ id: "stock-1", quantity: 15 });
+  });
+
+  it("creates a new row when no row matched the atomic update", async () => {
+    const tx = fakeTx();
+    tx.stock.updateMany.mockResolvedValue({ count: 0 });
+    tx.stock.create.mockResolvedValue({ id: "stock-2", quantity: 5 });
+
+    await incrementStock(tx as any, { productId: "p1", variantId: "v1", locationId: "l1" }, 5);
+
+    expect(tx.stock.create).toHaveBeenCalledWith({
+      data: { productId: "p1", variantId: "v1", locationId: "l1", quantity: 5 },
+    });
+  });
+
+  it("retries as an increment when a concurrent create wins the race (P2002)", async () => {
+    const tx = fakeTx();
+    tx.stock.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 1 });
+    tx.stock.create.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("Unique constraint failed", { code: "P2002", clientVersion: "5.22.0" })
+    );
+    tx.stock.findFirst.mockResolvedValue({ id: "stock-3", quantity: 5 });
+
+    const result = await incrementStock(tx as any, { productId: "p1", locationId: "l1" }, 5);
+
+    expect(tx.stock.updateMany).toHaveBeenCalledTimes(2);
+    expect(result).toEqual({ id: "stock-3", quantity: 5 });
+  });
+
+  it("re-throws a non-P2002 error from create", async () => {
+    const tx = fakeTx();
+    tx.stock.updateMany.mockResolvedValue({ count: 0 });
+    tx.stock.create.mockRejectedValue(new Error("connection lost"));
+
+    await expect(incrementStock(tx as any, { productId: "p1", locationId: "l1" }, 5)).rejects.toThrow("connection lost");
   });
 });
 

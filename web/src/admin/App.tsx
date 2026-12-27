@@ -15,6 +15,7 @@ import Reports from "./pages/Reports";
 import Users from "./pages/Users";
 import Orders from "./pages/Orders";
 import Coupons from "./pages/Coupons";
+import Reviews from "./pages/Reviews";
 
 function Shell({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
@@ -37,6 +38,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     { to: "/admin/stock", label: "Stock", roles: ["ADMIN", "MANAGER"] },
     { to: "/admin/orders", label: "Online Orders", roles: ["ADMIN", "MANAGER"] },
     { to: "/admin/coupons", label: "Coupons", roles: ["ADMIN", "MANAGER"] },
+    { to: "/admin/reviews", label: "Reviews", roles: ["ADMIN", "MANAGER"] },
     { to: "/admin/suppliers", label: "Suppliers", roles: ["ADMIN", "MANAGER"] },
     { to: "/admin/expenses", label: "Expenses", roles: ["ADMIN", "MANAGER"] },
     { to: "/admin/reports", label: "Reports", roles: ["ADMIN", "MANAGER"] },
@@ -101,6 +103,7 @@ function AppRoutes() {
           <Route path="stock" element={<Stock />} />
           <Route path="orders" element={<Orders />} />
           <Route path="coupons" element={<Coupons />} />
+          <Route path="reviews" element={<Reviews />} />
           <Route path="suppliers" element={<Suppliers />} />
           <Route path="expenses" element={<Expenses />} />
           <Route path="reports" element={<Reports />} />

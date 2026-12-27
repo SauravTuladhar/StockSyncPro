@@ -46,7 +46,7 @@ productsRouter.get("/", async (req, res, next) => {
             }
           : {}),
       },
-      include: { category: true, supplier: true, images: { orderBy: { position: "asc" } } },
+      include: { category: true, supplier: true, images: { orderBy: { position: "asc" } }, variants: true },
       orderBy: { name: "asc" },
     });
     res.json(products);
@@ -69,7 +69,13 @@ productsRouter.get("/:id", async (req, res, next) => {
   try {
     const product = await prisma.product.findUnique({
       where: { id: req.params.id },
-      include: { category: true, supplier: true, stock: { include: { location: true } }, images: { orderBy: { position: "asc" } } },
+      include: {
+        category: true,
+        supplier: true,
+        stock: { include: { location: true } },
+        images: { orderBy: { position: "asc" } },
+        variants: true,
+      },
     });
     if (!product) return next(notFound("Product"));
     res.json(product);
@@ -132,3 +138,51 @@ productsRouter.delete("/:id/images/:imageId", requireRole(Role.ADMIN, Role.MANAG
     next(err);
   }
 });
+
+const variantWriteSchema = z.object({
+  sku: z.string().min(1),
+  barcode: barcodeField,
+  size: z.string().optional(),
+  color: z.string().optional(),
+  priceOverride: z.number().nonnegative().optional(),
+  isActive: z.boolean().optional(),
+});
+
+// No DELETE route for variants, deliberately - a variant can be referenced by historical
+// Stock/StockMovement/OrderItem/SaleItem rows (all onDelete: Restrict), so the only supported
+// way to retire one is isActive: false via PUT.
+productsRouter.get("/:id/variants", requireRole(Role.ADMIN, Role.MANAGER), async (req, res, next) => {
+  try {
+    const variants = await prisma.productVariant.findMany({ where: { productId: req.params.id }, orderBy: { createdAt: "asc" } });
+    res.json(variants);
+  } catch (err) {
+    next(err);
+  }
+});
+
+productsRouter.post("/:id/variants", requireRole(Role.ADMIN, Role.MANAGER), validateBody(variantWriteSchema), async (req, res, next) => {
+  try {
+    const product = await prisma.product.findUnique({ where: { id: req.params.id } });
+    if (!product) return next(notFound("Product"));
+    const variant = await prisma.productVariant.create({ data: { ...req.body, productId: product.id } });
+    res.status(201).json(variant);
+  } catch (err) {
+    next(err);
+  }
+});
+
+productsRouter.put(
+  "/:id/variants/:variantId",
+  requireRole(Role.ADMIN, Role.MANAGER),
+  validateBody(variantWriteSchema.partial()),
+  async (req, res, next) => {
+    try {
+      const existing = await prisma.productVariant.findUnique({ where: { id: req.params.variantId } });
+      if (!existing || existing.productId !== req.params.id) return next(notFound("Variant"));
+      const variant = await prisma.productVariant.update({ where: { id: req.params.variantId }, data: req.body });
+      res.json(variant);
+    } catch (err) {
+      next(err);
+    }
+  }
+);

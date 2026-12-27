@@ -1,14 +1,16 @@
 import { Router } from "express";
 import { z } from "zod";
-import { MovementType, OrderPaymentMethod, OrderStatus, PaymentStatus } from "@prisma/client";
+import { MovementType, OrderPaymentMethod, OrderStatus, PaymentStatus, ReviewStatus } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { validateBody } from "../../utils/validate";
 import { badRequest, notFound } from "../../utils/errors";
 import { computeStockStatus, generateOrderNumber, generateTransactionUuid } from "../../utils/stock";
+import { assertVariantConsistency } from "../../utils/variants";
 import { amountsMatch, buildEsewaPayment, checkEsewaStatus, verifyEsewaCallback } from "../payments/esewa";
 import { cancelAndRestock } from "../orders/orders.service";
 import { attachCustomerIfPresent } from "../../middleware/customerAuth";
 import { computeCouponDiscount, validateCouponForOrder } from "../../utils/coupons";
+import { sendOrderConfirmationEmail } from "../email/email.service";
 
 export const publicRouter = Router();
 
@@ -32,6 +34,17 @@ const withStockStatus = async (productIds: string[]) => {
   const stock = await prisma.stock.findMany({ where: { productId: { in: productIds } } });
   const totals = new Map<string, number>();
   for (const s of stock) totals.set(s.productId, (totals.get(s.productId) ?? 0) + s.quantity);
+  return totals;
+};
+
+const withVariantStockStatus = async (variantIds: string[]) => {
+  if (variantIds.length === 0) return new Map<string, number>();
+  const stock = await prisma.stock.findMany({ where: { variantId: { in: variantIds } } });
+  const totals = new Map<string, number>();
+  for (const s of stock) {
+    if (!s.variantId) continue;
+    totals.set(s.variantId, (totals.get(s.variantId) ?? 0) + s.quantity);
+  }
   return totals;
 };
 
@@ -87,12 +100,14 @@ publicRouter.get("/products/:id", async (req, res, next) => {
       include: {
         category: true,
         images: { orderBy: { position: "asc" } },
-        reviews: { orderBy: { createdAt: "desc" } },
+        reviews: { where: { status: ReviewStatus.APPROVED }, orderBy: { createdAt: "desc" } },
+        variants: { where: { isActive: true } },
       },
     });
     if (!product) return next(notFound("Product"));
 
     const totals = await withStockStatus([product.id]);
+    const variantTotals = await withVariantStockStatus(product.variants.map((v) => v.id));
     const avgRating = product.reviews.length
       ? product.reviews.reduce((sum, r) => sum + r.rating, 0) / product.reviews.length
       : null;
@@ -106,6 +121,10 @@ publicRouter.get("/products/:id", async (req, res, next) => {
       category: product.category,
       images: product.images,
       reviews: product.reviews,
+      variants: product.variants.map((v) => ({
+        ...v,
+        stockStatus: computeStockStatus(variantTotals.get(v.id) ?? 0, product.minStock),
+      })),
       averageRating: avgRating,
       stockStatus: computeStockStatus(totals.get(product.id) ?? 0, product.minStock),
     });
@@ -124,7 +143,10 @@ publicRouter.post("/products/:id/reviews", validateBody(reviewSchema), async (re
   try {
     const product = await prisma.product.findUnique({ where: { id: req.params.id } });
     if (!product) return next(notFound("Product"));
-    const review = await prisma.review.create({ data: { ...req.body, productId: product.id } });
+    // Always PENDING, regardless of anything the client sends - reviews go live only after
+    // an admin approves them in /admin/reviews (reviewSchema already strips an extraneous
+    // status field from req.body too, but set this explicitly so intent isn't implicit).
+    const review = await prisma.review.create({ data: { ...req.body, productId: product.id, status: ReviewStatus.PENDING } });
     res.status(201).json(review);
   } catch (err) {
     next(err);
@@ -139,7 +161,7 @@ const checkoutSchema = z.object({
   paymentMethod: z.nativeEnum(OrderPaymentMethod).default(OrderPaymentMethod.COD),
   couponCode: z.string().min(1).optional(),
   items: z
-    .array(z.object({ productId: z.string().uuid(), quantity: z.number().int().positive() }))
+    .array(z.object({ productId: z.string().uuid(), variantId: z.string().uuid().optional(), quantity: z.number().int().positive() }))
     .min(1),
 });
 
@@ -187,15 +209,22 @@ publicRouter.post("/orders", attachCustomerIfPresent, validateBody(checkoutSchem
     if (!fulfillmentLocation) return next(badRequest("No online fulfillment location configured"));
 
     const order = await prisma.$transaction(async (tx) => {
-      const products = await tx.product.findMany({ where: { id: { in: items.map((i: { productId: string }) => i.productId) } } });
+      const products = await tx.product.findMany({
+        where: { id: { in: items.map((i: { productId: string }) => i.productId) } },
+        include: { variants: { where: { isActive: true } } },
+      });
       const productMap = new Map(products.map((p) => [p.id, p]));
 
       let subtotal = 0;
-      const lineItems: { productId: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
+      const lineItems: { productId: string; variantId?: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
 
-      for (const item of items as { productId: string; quantity: number }[]) {
+      for (const item of items as { productId: string; variantId?: string; quantity: number }[]) {
         const product = productMap.get(item.productId);
         if (!product) throw notFound(`Product ${item.productId}`);
+
+        assertVariantConsistency(product, product.variants.length > 0, item.variantId);
+        const variant = item.variantId ? product.variants.find((v) => v.id === item.variantId) : undefined;
+        if (item.variantId && !variant) throw notFound(`Variant ${item.variantId}`);
 
         // Atomic check-and-decrement: the `quantity: { gte: ... }` guard is evaluated by Postgres
         // as part of the same UPDATE, so concurrent checkouts for the same product/location are
@@ -203,7 +232,12 @@ publicRouter.post("/orders", attachCustomerIfPresent, validateBody(checkoutSchem
         // would let two concurrent transactions both see sufficient stock and both decrement,
         // overselling. If the guard fails, updateMany matches zero rows instead of throwing.
         const updated = await tx.stock.updateMany({
-          where: { productId: item.productId, locationId: fulfillmentLocation.id, quantity: { gte: item.quantity } },
+          where: {
+            productId: item.productId,
+            variantId: item.variantId ?? null,
+            locationId: fulfillmentLocation.id,
+            quantity: { gte: item.quantity },
+          },
           data: { quantity: { decrement: item.quantity } },
         });
         if (updated.count === 0) {
@@ -212,6 +246,7 @@ publicRouter.post("/orders", attachCustomerIfPresent, validateBody(checkoutSchem
         await tx.stockMovement.create({
           data: {
             productId: item.productId,
+            variantId: item.variantId,
             locationId: fulfillmentLocation.id,
             type: MovementType.SALE,
             quantity: -item.quantity,
@@ -219,10 +254,10 @@ publicRouter.post("/orders", attachCustomerIfPresent, validateBody(checkoutSchem
           },
         });
 
-        const unitPrice = Number(product.price);
+        const unitPrice = Number(variant?.priceOverride ?? product.price);
         const lineTotal = unitPrice * item.quantity;
         subtotal += lineTotal;
-        lineItems.push({ productId: item.productId, quantity: item.quantity, unitPrice, lineTotal });
+        lineItems.push({ productId: item.productId, variantId: item.variantId, quantity: item.quantity, unitPrice, lineTotal });
       }
 
       let couponId: string | undefined;
@@ -272,6 +307,16 @@ publicRouter.post("/orders", attachCustomerIfPresent, validateBody(checkoutSchem
         include: { items: { include: { product: true } } },
       });
     });
+
+    // Awaited (not fire-and-forget): a serverless function can freeze execution the instant
+    // the response is sent, so an un-awaited send risks never completing. A failure here must
+    // never fail the checkout itself though - the order is already committed - so it's caught
+    // and logged, not propagated.
+    try {
+      await sendOrderConfirmationEmail(order);
+    } catch (err) {
+      console.error("Failed to send order confirmation email", err);
+    }
 
     if (paymentMethod === OrderPaymentMethod.ESEWA) {
       const esewaPayment = buildEsewaPayment({ amount: Number(order.total), transactionUuid: order.transactionUuid });

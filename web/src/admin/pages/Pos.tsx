@@ -6,9 +6,15 @@ import { useToast } from "../../lib/toast";
 import { useConfirm } from "../../lib/confirm";
 
 interface Location { id: string; name: string }
-interface Product { id: string; name: string; sku: string; barcode?: string | null; price: string }
-interface CartItem { product: Product; quantity: number }
+interface ProductVariant { id: string; sku: string; barcode?: string | null; size?: string | null; color?: string | null; priceOverride?: string | null; isActive: boolean }
+interface Product { id: string; name: string; sku: string; barcode?: string | null; price: string; variants: ProductVariant[] }
+interface CartLine { product: Product; variant?: ProductVariant; quantity: number }
 interface SaleItem { id: string; quantity: number; unitPrice: string; product: Product }
+
+const variantLabel = (v: ProductVariant) => [v.size, v.color].filter(Boolean).join(" ") || v.sku;
+const lineLabel = (c: CartLine) => (c.variant ? `${c.product.name} (${variantLabel(c.variant)})` : c.product.name);
+const linePrice = (c: CartLine) => Number(c.variant?.priceOverride ?? c.product.price);
+const lineKey = (c: CartLine) => `${c.product.id}:${c.variant?.id ?? ""}`;
 interface Sale {
   id: string;
   total: string;
@@ -25,7 +31,8 @@ export default function Pos() {
   const [products, setProducts] = useState<Product[]>([]);
   const [locationId, setLocationId] = useState("");
   const [barcodeInput, setBarcodeInput] = useState("");
-  const [cart, setCart] = useState<CartItem[]>([]);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [catalogVariant, setCatalogVariant] = useState<Record<string, string>>({});
   const [discount, setDiscount] = useState("0");
   const [tax, setTax] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState("CASH");
@@ -45,50 +52,66 @@ export default function Pos() {
 
   const loadSales = () => api.get("/sales").then((res) => setSales(res.data));
 
+  // Tries a product-level barcode/sku match first, then falls back to scanning every
+  // product's variants - a variant can carry its own distinct barcode/sku.
+  const findMatch = (term: string): { product: Product; variant?: ProductVariant } | undefined => {
+    const trimmed = term.trim();
+    const lower = trimmed.toLowerCase();
+    for (const p of products) {
+      if (p.barcode === trimmed || p.sku.toLowerCase() === lower || p.name.toLowerCase().includes(lower)) {
+        return { product: p };
+      }
+      const variant = p.variants.find((v) => v.barcode === trimmed || v.sku.toLowerCase() === lower);
+      if (variant) return { product: p, variant };
+    }
+    return undefined;
+  };
+
   const addBySearch = (e: FormEvent) => {
     e.preventDefault();
-    const term = barcodeInput.trim().toLowerCase();
+    const term = barcodeInput.trim();
     if (!term) return;
-    const match = products.find((p) => p.barcode === barcodeInput.trim() || p.sku.toLowerCase() === term || p.name.toLowerCase().includes(term));
+    const match = findMatch(term);
     if (!match) {
       setError(`No product matches "${barcodeInput}"`);
       return;
     }
-    addToCart(match);
+    addToCart(match.product, match.variant);
     setBarcodeInput("");
     setError("");
   };
 
   const addByScan = (code: string) => {
     const trimmed = code.trim();
-    const match = products.find((p) => p.barcode === trimmed);
+    const match = findMatch(trimmed);
     if (!match) {
       setError(`No product matches barcode "${trimmed}"`);
       return;
     }
-    addToCart(match);
+    addToCart(match.product, match.variant);
     setError("");
   };
 
-  const addToCart = (product: Product) => {
+  const addToCart = (product: Product, variant?: ProductVariant) => {
     setCart((prev) => {
-      const existing = prev.find((c) => c.product.id === product.id);
+      const key = `${product.id}:${variant?.id ?? ""}`;
+      const existing = prev.find((c) => lineKey(c) === key);
       if (existing) {
-        return prev.map((c) => (c.product.id === product.id ? { ...c, quantity: c.quantity + 1 } : c));
+        return prev.map((c) => (lineKey(c) === key ? { ...c, quantity: c.quantity + 1 } : c));
       }
-      return [...prev, { product, quantity: 1 }];
+      return [...prev, { product, variant, quantity: 1 }];
     });
   };
 
-  const updateQty = (productId: string, quantity: number) => {
+  const updateQty = (key: string, quantity: number) => {
     if (quantity <= 0) {
-      setCart((prev) => prev.filter((c) => c.product.id !== productId));
+      setCart((prev) => prev.filter((c) => lineKey(c) !== key));
     } else {
-      setCart((prev) => prev.map((c) => (c.product.id === productId ? { ...c, quantity } : c)));
+      setCart((prev) => prev.map((c) => (lineKey(c) === key ? { ...c, quantity } : c)));
     }
   };
 
-  const subtotal = cart.reduce((sum, c) => sum + Number(c.product.price) * c.quantity, 0);
+  const subtotal = cart.reduce((sum, c) => sum + linePrice(c) * c.quantity, 0);
   const total = Math.max(0, subtotal - Number(discount || 0) + Number(tax || 0));
 
   const checkout = async () => {
@@ -99,7 +122,7 @@ export default function Pos() {
         paymentMethod,
         discount: Number(discount || 0),
         tax: Number(tax || 0),
-        items: cart.map((c) => ({ productId: c.product.id, quantity: c.quantity })),
+        items: cart.map((c) => ({ productId: c.product.id, variantId: c.variant?.id, quantity: c.quantity })),
       });
       setLastReceipt(data);
       setCart([]);
@@ -154,16 +177,43 @@ export default function Pos() {
             <h3>Catalog</h3>
             <table>
               <tbody>
-                {products.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.name}</td>
-                    <td>{p.sku}</td>
-                    <td>{formatCurrency(p.price)}</td>
-                    <td>
-                      <button className="secondary" onClick={() => addToCart(p)}>Add</button>
-                    </td>
-                  </tr>
-                ))}
+                {products.map((p) => {
+                  const activeVariants = p.variants.filter((v) => v.isActive);
+                  return (
+                    <tr key={p.id}>
+                      <td>{p.name}</td>
+                      <td>{p.sku}</td>
+                      <td>{formatCurrency(p.price)}</td>
+                      <td>
+                        {activeVariants.length === 0 ? (
+                          <button className="secondary" onClick={() => addToCart(p)}>Add</button>
+                        ) : (
+                          <span style={{ display: "flex", gap: "0.25rem" }}>
+                            <select
+                              value={catalogVariant[p.id] ?? ""}
+                              onChange={(e) => setCatalogVariant((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                            >
+                              <option value="">Variant…</option>
+                              {activeVariants.map((v) => (
+                                <option key={v.id} value={v.id}>{variantLabel(v)}</option>
+                              ))}
+                            </select>
+                            <button
+                              className="secondary"
+                              disabled={!catalogVariant[p.id]}
+                              onClick={() => {
+                                const variant = activeVariants.find((v) => v.id === catalogVariant[p.id]);
+                                if (variant) addToCart(p, variant);
+                              }}
+                            >
+                              Add
+                            </button>
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -174,16 +224,16 @@ export default function Pos() {
             <h3>Cart</h3>
             <ul className="pos-cart" style={{ listStyle: "none", padding: 0 }}>
               {cart.map((c) => (
-                <li key={c.product.id}>
-                  <span>{c.product.name}</span>
+                <li key={lineKey(c)}>
+                  <span>{lineLabel(c)}</span>
                   <span>
                     <input
                       type="number"
                       value={c.quantity}
-                      onChange={(e) => updateQty(c.product.id, Number(e.target.value))}
+                      onChange={(e) => updateQty(lineKey(c), Number(e.target.value))}
                       style={{ width: 50 }}
                     />
-                    {" × "}{formatCurrency(c.product.price)}
+                    {" × "}{formatCurrency(linePrice(c))}
                   </span>
                 </li>
               ))}

@@ -10,6 +10,15 @@ import { SkeletonTable } from "../../lib/skeleton";
 interface Category { id: string; name: string }
 interface Supplier { id: string; name: string }
 interface ProductImage { id: string; url: string; position: number }
+interface ProductVariant {
+  id: string;
+  sku: string;
+  barcode?: string | null;
+  size?: string | null;
+  color?: string | null;
+  priceOverride?: string | null;
+  isActive: boolean;
+}
 interface Product {
   id: string;
   sku: string;
@@ -22,6 +31,100 @@ interface Product {
   category?: Category | null;
   supplier?: Supplier | null;
   images: ProductImage[];
+  variants: ProductVariant[];
+}
+
+const emptyVariant = { sku: "", barcode: "", size: "", color: "", priceOverride: "" };
+
+function VariantManager({ product, onChange }: { product: Product; onChange: () => void }) {
+  const toast = useToast();
+  const [form, setForm] = useState(emptyVariant);
+  const [error, setError] = useState("");
+
+  const addVariant = async (e: FormEvent) => {
+    e.preventDefault();
+    setError("");
+    try {
+      await api.post(`/products/${product.id}/variants`, {
+        sku: form.sku,
+        barcode: form.barcode || undefined,
+        size: form.size || undefined,
+        color: form.color || undefined,
+        priceOverride: form.priceOverride ? Number(form.priceOverride) : undefined,
+      });
+      setForm(emptyVariant);
+      onChange();
+      toast.success("Variant added");
+    } catch (err: any) {
+      const message = err.response?.data?.error ?? "Failed to add variant";
+      setError(message);
+      toast.error(message);
+    }
+  };
+
+  // No delete - a variant can be referenced by historical Stock/order/sale rows, so the only
+  // supported way to retire one is deactivating it.
+  const toggleActive = async (variant: ProductVariant) => {
+    await api.put(`/products/${product.id}/variants/${variant.id}`, { isActive: !variant.isActive });
+    onChange();
+    toast.success(variant.isActive ? "Variant deactivated" : "Variant activated");
+  };
+
+  return (
+    <div style={{ padding: "var(--space-2) 0" }}>
+      <table style={{ marginBottom: "var(--space-2)" }}>
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Barcode</th>
+            <th>Size</th>
+            <th>Color</th>
+            <th>Price override</th>
+            <th>Status</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          {product.variants.map((v) => (
+            <tr key={v.id}>
+              <td>{v.sku}</td>
+              <td>{v.barcode ?? "—"}</td>
+              <td>{v.size ?? "—"}</td>
+              <td>{v.color ?? "—"}</td>
+              <td>{v.priceOverride ? formatCurrency(v.priceOverride) : "—"}</td>
+              <td>
+                <span className={`badge ${v.isActive ? "ok" : "low"}`}>{v.isActive ? "Active" : "Inactive"}</span>
+              </td>
+              <td>
+                <button className="secondary" onClick={() => toggleActive(v)}>{v.isActive ? "Deactivate" : "Activate"}</button>
+              </td>
+            </tr>
+          ))}
+          {product.variants.length === 0 && (
+            <tr>
+              <td colSpan={7} style={{ color: "var(--color-text-muted)" }}>No variants yet</td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+      <form className="inline" onSubmit={addVariant} style={{ margin: 0 }}>
+        <input placeholder="SKU" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} required />
+        <input placeholder="Barcode" value={form.barcode} onChange={(e) => setForm({ ...form, barcode: e.target.value })} />
+        <input placeholder="Size" value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} style={{ width: 80 }} />
+        <input placeholder="Color" value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} style={{ width: 80 }} />
+        <input
+          placeholder="Price override"
+          type="number"
+          step="0.01"
+          value={form.priceOverride}
+          onChange={(e) => setForm({ ...form, priceOverride: e.target.value })}
+          style={{ width: 120 }}
+        />
+        <button type="submit">Add Variant</button>
+      </form>
+      {error && <p className="error-text">{error}</p>}
+    </div>
+  );
 }
 
 const empty = { sku: "", barcode: "", name: "", description: "", price: "", cost: "", categoryId: "", supplierId: "", minStock: "0", reorderPoint: "0" };
@@ -83,6 +186,7 @@ export default function Products() {
   const [form, setForm] = useState(empty);
   const [error, setError] = useState("");
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedVariantsId, setExpandedVariantsId] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
 
   const load = () => {
@@ -158,7 +262,7 @@ export default function Products() {
       )}
       {error && <p className="error-text">{error}</p>}
 
-      {products === null && <SkeletonTable rows={5} cols={canWrite ? 9 : 8} />}
+      {products === null && <SkeletonTable rows={5} cols={canWrite ? 10 : 9} />}
 
       {products !== null && (
       <table>
@@ -171,6 +275,7 @@ export default function Products() {
             <th>Supplier</th>
             <th>Price</th>
             <th>Cost</th>
+            <th></th>
             <th></th>
             {canWrite && <th></th>}
           </tr>
@@ -191,6 +296,11 @@ export default function Products() {
                     {expandedId === p.id ? "Hide Images" : `Images (${p.images.length})`}
                   </button>
                 </td>
+                <td>
+                  <button className="secondary" onClick={() => setExpandedVariantsId(expandedVariantsId === p.id ? null : p.id)}>
+                    {expandedVariantsId === p.id ? "Hide Variants" : `Variants (${p.variants.length})`}
+                  </button>
+                </td>
                 {canWrite && (
                   <td>
                     <button className="danger" onClick={() => remove(p.id)}>Delete</button>
@@ -199,8 +309,15 @@ export default function Products() {
               </tr>
               {expandedId === p.id && (
                 <tr>
-                  <td colSpan={canWrite ? 9 : 8}>
+                  <td colSpan={canWrite ? 10 : 9}>
                     <ImageManager product={p} onChange={load} />
+                  </td>
+                </tr>
+              )}
+              {expandedVariantsId === p.id && (
+                <tr>
+                  <td colSpan={canWrite ? 10 : 9}>
+                    <VariantManager product={p} onChange={load} />
                   </td>
                 </tr>
               )}

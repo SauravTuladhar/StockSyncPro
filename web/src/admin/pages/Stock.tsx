@@ -5,8 +5,11 @@ import { useToast } from "../../lib/toast";
 import { SkeletonTable } from "../../lib/skeleton";
 
 interface Location { id: string; name: string }
-interface Product { id: string; name: string; sku: string; minStock: number }
-interface StockRow { id: string; quantity: number; product: Product; location: Location }
+interface ProductVariant { id: string; sku: string; size?: string | null; color?: string | null; isActive: boolean }
+interface Product { id: string; name: string; sku: string; minStock: number; variants: ProductVariant[] }
+interface StockRow { id: string; quantity: number; product: Product; variant?: ProductVariant | null; location: Location }
+
+const variantLabel = (v: ProductVariant) => v.sku + (v.size || v.color ? ` (${[v.size, v.color].filter(Boolean).join(" ")})` : "");
 
 export default function Stock() {
   const { user } = useAuth();
@@ -16,7 +19,7 @@ export default function Stock() {
   const [products, setProducts] = useState<Product[]>([]);
   const [locationFilter, setLocationFilter] = useState("");
   const [lowOnly, setLowOnly] = useState(false);
-  const [adjust, setAdjust] = useState({ productId: "", locationId: "", quantity: "", reason: "" });
+  const [adjust, setAdjust] = useState({ productId: "", variantId: "", locationId: "", quantity: "", reason: "" });
   const [error, setError] = useState("");
   const toast = useToast();
 
@@ -39,12 +42,13 @@ export default function Stock() {
     try {
       await api.post("/stock/adjust", {
         productId: adjust.productId,
+        variantId: adjust.variantId || undefined,
         locationId: adjust.locationId,
         type: "ADJUSTMENT",
         quantity: Number(adjust.quantity),
         reason: adjust.reason || undefined,
       });
-      setAdjust({ productId: "", locationId: "", quantity: "", reason: "" });
+      setAdjust({ productId: "", variantId: "", locationId: "", quantity: "", reason: "" });
       toast.success("Stock adjusted");
       load();
     } catch (err: any) {
@@ -72,12 +76,29 @@ export default function Stock() {
 
       {canWrite && (
         <form className="inline card" onSubmit={onAdjust}>
-          <select value={adjust.productId} onChange={(e) => setAdjust({ ...adjust, productId: e.target.value })} required>
+          <select
+            value={adjust.productId}
+            onChange={(e) => setAdjust({ ...adjust, productId: e.target.value, variantId: "" })}
+            required
+          >
             <option value="">Product…</option>
             {products.map((p) => (
               <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
             ))}
           </select>
+          {(() => {
+            const selectedProduct = products.find((p) => p.id === adjust.productId);
+            const activeVariants = selectedProduct?.variants.filter((v) => v.isActive) ?? [];
+            if (activeVariants.length === 0) return null;
+            return (
+              <select value={adjust.variantId} onChange={(e) => setAdjust({ ...adjust, variantId: e.target.value })} required>
+                <option value="">Variant…</option>
+                {activeVariants.map((v) => (
+                  <option key={v.id} value={v.id}>{variantLabel(v)}</option>
+                ))}
+              </select>
+            );
+          })()}
           <select value={adjust.locationId} onChange={(e) => setAdjust({ ...adjust, locationId: e.target.value })} required>
             <option value="">Location…</option>
             {locations.map((l) => (
@@ -99,13 +120,14 @@ export default function Stock() {
       {error && <p className="error-text">{error}</p>}
 
       {stock === null ? (
-        <SkeletonTable rows={5} cols={5} />
+        <SkeletonTable rows={5} cols={6} />
       ) : (
         <table>
           <thead>
             <tr>
               <th>Product</th>
               <th>SKU</th>
+              <th>Variant</th>
               <th>Location</th>
               <th>Quantity</th>
               <th>Status</th>
@@ -118,6 +140,7 @@ export default function Stock() {
                 <tr key={s.id}>
                   <td>{s.product.name}</td>
                   <td>{s.product.sku}</td>
+                  <td>{s.variant ? variantLabel(s.variant) : "—"}</td>
                   <td>{s.location.name}</td>
                   <td>{s.quantity}</td>
                   <td>

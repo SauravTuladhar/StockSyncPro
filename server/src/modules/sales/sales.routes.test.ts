@@ -54,7 +54,7 @@ describe("POST /api/sales", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     prisma.$transaction.mockImplementation(async (callback: (tx: unknown) => unknown) => callback(tx));
-    tx.product.findMany.mockResolvedValue([{ id: PRODUCT_ID, name: "Widget", price: 10 }]);
+    tx.product.findMany.mockResolvedValue([{ id: PRODUCT_ID, name: "Widget", price: 10, variants: [] }]);
   });
 
   it("computes the correct total for a successful sale", async () => {
@@ -78,7 +78,7 @@ describe("POST /api/sales", () => {
 
     // Stock is decremented atomically with the insufficient-stock guard in the same UPDATE.
     expect(tx.stock.updateMany).toHaveBeenCalledWith({
-      where: { productId: PRODUCT_ID, locationId: LOCATION_ID, quantity: { gte: 2 } },
+      where: { productId: PRODUCT_ID, variantId: null, locationId: LOCATION_ID, quantity: { gte: 2 } },
       data: { quantity: { decrement: 2 } },
     });
   });
@@ -104,5 +104,44 @@ describe("POST /api/sales", () => {
     expect(res.status).toBe(400);
     expect(res.body.error).toBe("Discount cannot exceed subtotal plus tax");
     expect(tx.sale.create).not.toHaveBeenCalled();
+  });
+
+  describe("variant-aware checkout", () => {
+    const VARIANT_ID = "ad5140c3-e818-47ae-a513-371e0e76e5ec";
+
+    it("rejects an item missing a variantId for a product that tracks variants", async () => {
+      tx.product.findMany.mockResolvedValue([
+        { id: PRODUCT_ID, name: "Widget", price: 10, variants: [{ id: VARIANT_ID, priceOverride: null, isActive: true }] },
+      ]);
+
+      const res = await request(app).post("/api/sales").set("Authorization", "Bearer faketoken").send(baseBody);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain("requires a variant");
+      expect(tx.sale.create).not.toHaveBeenCalled();
+    });
+
+    it("decrements the matching variant's stock row and prices using its override", async () => {
+      tx.product.findMany.mockResolvedValue([
+        { id: PRODUCT_ID, name: "Widget", price: 10, variants: [{ id: VARIANT_ID, priceOverride: 12, isActive: true }] },
+      ]);
+      tx.stock.updateMany.mockResolvedValue({ count: 1 });
+      tx.sale.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: "sale-1", ...data })
+      );
+
+      const res = await request(app)
+        .post("/api/sales")
+        .set("Authorization", "Bearer faketoken")
+        .send({ ...baseBody, items: [{ productId: PRODUCT_ID, variantId: VARIANT_ID, quantity: 2 }] });
+
+      expect(res.status).toBe(201);
+      // 12 (variant override) * 2 = 24, not 10 (base price) * 2 = 20.
+      expect(tx.sale.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ subtotal: 24 }) }));
+      expect(tx.stock.updateMany).toHaveBeenCalledWith({
+        where: { productId: PRODUCT_ID, variantId: VARIANT_ID, locationId: LOCATION_ID, quantity: { gte: 2 } },
+        data: { quantity: { decrement: 2 } },
+      });
+    });
   });
 });

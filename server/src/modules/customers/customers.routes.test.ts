@@ -23,6 +23,17 @@ const { prisma } = vi.hoisted(() => ({
 
 vi.mock("../../lib/prisma", () => ({ prisma }));
 
+const { sendPasswordResetEmail } = vi.hoisted(() => ({ sendPasswordResetEmail: vi.fn() }));
+vi.mock("../email/email.service", () => ({ sendPasswordResetEmail }));
+
+// This file now sends well over 10 requests through credentialLimiter-gated routes (register,
+// login, forgot-password, reset-password combined) - more than its 10-per-15-minutes cap, which
+// would start failing unrelated later tests with 429s. Rate limiting itself isn't this file's
+// concern (these routes' own business logic is), so bypass it the same way auth is stubbed below.
+vi.mock("express-rate-limit", () => ({
+  rateLimit: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+}));
+
 vi.mock("bcryptjs", () => ({
   default: {
     hash: vi.fn(async (pw: string) => `hashed:${pw}`),
@@ -125,6 +136,87 @@ describe("customers routes", () => {
         .send({ email: "nobody@example.com", password: "secret123" });
 
       expect(res.status).toBe(401);
+    });
+  });
+
+  describe("POST /api/customers/forgot-password", () => {
+    it("returns the generic message and sends an email when the account exists", async () => {
+      prisma.customer.findUnique.mockResolvedValue({ id: CUSTOMER_ID, email: "jane@example.com", name: "Jane" });
+      prisma.customer.update.mockResolvedValue({});
+
+      const res = await request(app).post("/api/customers/forgot-password").send({ email: "jane@example.com" });
+
+      expect(res.status).toBe(200);
+      expect(res.body.message).toMatch(/if an account exists/i);
+      expect(prisma.customer.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: CUSTOMER_ID },
+          data: expect.objectContaining({ resetTokenHash: expect.any(String), resetTokenExpiresAt: expect.any(Date) }),
+        })
+      );
+      expect(sendPasswordResetEmail).toHaveBeenCalled();
+    });
+
+    it("returns the same generic message for an unknown email, without touching the database", async () => {
+      prisma.customer.findUnique.mockResolvedValue(null);
+
+      const res = await request(app).post("/api/customers/forgot-password").send({ email: "nobody@example.com" });
+
+      expect(res.status).toBe(200);
+      expect(res.body.message).toMatch(/if an account exists/i);
+      expect(prisma.customer.update).not.toHaveBeenCalled();
+      expect(sendPasswordResetEmail).not.toHaveBeenCalled();
+    });
+
+    it("still returns 200 even when sending the email fails", async () => {
+      prisma.customer.findUnique.mockResolvedValue({ id: CUSTOMER_ID, email: "jane@example.com", name: "Jane" });
+      prisma.customer.update.mockResolvedValue({});
+      sendPasswordResetEmail.mockRejectedValueOnce(new Error("provider down"));
+
+      const res = await request(app).post("/api/customers/forgot-password").send({ email: "jane@example.com" });
+
+      expect(res.status).toBe(200);
+    });
+  });
+
+  describe("POST /api/customers/reset-password", () => {
+    it("rejects a token that doesn't match any customer", async () => {
+      prisma.customer.findUnique.mockResolvedValue(null);
+
+      const res = await request(app).post("/api/customers/reset-password").send({ token: "bogus", password: "newpass123" });
+
+      expect(res.status).toBe(400);
+      expect(prisma.customer.update).not.toHaveBeenCalled();
+    });
+
+    it("rejects an expired token", async () => {
+      prisma.customer.findUnique.mockResolvedValue({
+        id: CUSTOMER_ID,
+        resetTokenHash: "some-hash",
+        resetTokenExpiresAt: new Date(Date.now() - 1000),
+      });
+
+      const res = await request(app).post("/api/customers/reset-password").send({ token: "sometoken", password: "newpass123" });
+
+      expect(res.status).toBe(400);
+      expect(prisma.customer.update).not.toHaveBeenCalled();
+    });
+
+    it("updates the password and clears the reset token on success", async () => {
+      prisma.customer.findUnique.mockResolvedValue({
+        id: CUSTOMER_ID,
+        resetTokenHash: "some-hash",
+        resetTokenExpiresAt: new Date(Date.now() + 1000 * 60),
+      });
+      prisma.customer.update.mockResolvedValue({});
+
+      const res = await request(app).post("/api/customers/reset-password").send({ token: "sometoken", password: "newpass123" });
+
+      expect(res.status).toBe(200);
+      expect(prisma.customer.update).toHaveBeenCalledWith({
+        where: { id: CUSTOMER_ID },
+        data: { passwordHash: "hashed:newpass123", resetTokenHash: null, resetTokenExpiresAt: null },
+      });
     });
   });
 

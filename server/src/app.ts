@@ -18,6 +18,7 @@ import { publicRouter } from "./modules/public/public.routes";
 import { ordersRouter } from "./modules/orders/orders.routes";
 import { customersRouter } from "./modules/customers/customers.routes";
 import { couponsRouter } from "./modules/coupons/coupons.routes";
+import { reviewsRouter } from "./modules/reviews/reviews.routes";
 import { HttpError } from "./utils/errors";
 
 export const app = express();
@@ -62,6 +63,7 @@ app.use("/api/public", publicRouter);
 app.use("/api/orders", ordersRouter);
 app.use("/api/customers", customersRouter);
 app.use("/api/coupons", couponsRouter);
+app.use("/api/reviews", reviewsRouter);
 
 const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof HttpError) {

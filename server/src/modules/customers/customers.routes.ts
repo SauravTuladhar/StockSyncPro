@@ -6,6 +6,8 @@ import { prisma } from "../../lib/prisma";
 import { validateBody } from "../../utils/validate";
 import { badRequest, notFound, unauthorized } from "../../utils/errors";
 import { signCustomerToken, requireCustomerAuth } from "../../middleware/customerAuth";
+import { generateResetToken, hashResetToken, RESET_TOKEN_TTL_MS } from "../../utils/password-reset";
+import { sendPasswordResetEmail } from "../email/email.service";
 
 export const customersRouter = Router();
 
@@ -36,6 +38,9 @@ const updateMeSchema = z.object({
   phone: z.string().optional(),
   password: z.string().min(6).optional(),
 });
+
+const forgotPasswordSchema = z.object({ email: z.string().email() });
+const resetPasswordSchema = z.object({ token: z.string().min(1), password: z.string().min(6) });
 
 const addressSchema = z.object({
   label: z.string().optional(),
@@ -80,6 +85,48 @@ customersRouter.post("/login", credentialLimiter, validateBody(loginSchema), asy
 
     const token = signCustomerToken({ id: customer.id, email: customer.email });
     res.json({ token, customer: toCustomerDto(customer) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+customersRouter.post("/forgot-password", credentialLimiter, validateBody(forgotPasswordSchema), async (req, res, next) => {
+  try {
+    const customer = await prisma.customer.findUnique({ where: { email: req.body.email } });
+    if (customer) {
+      const { token, tokenHash } = generateResetToken();
+      await prisma.customer.update({
+        where: { id: customer.id },
+        data: { resetTokenHash: tokenHash, resetTokenExpiresAt: new Date(Date.now() + RESET_TOKEN_TTL_MS) },
+      });
+      try {
+        await sendPasswordResetEmail(customer, token);
+      } catch (err) {
+        console.error("Failed to send password reset email", err);
+      }
+    }
+    // Always the same response whether or not the email matched an account - otherwise this
+    // endpoint becomes an email-enumeration oracle.
+    res.json({ message: "If an account exists for that email, a reset link has been sent." });
+  } catch (err) {
+    next(err);
+  }
+});
+
+customersRouter.post("/reset-password", credentialLimiter, validateBody(resetPasswordSchema), async (req, res, next) => {
+  try {
+    const tokenHash = hashResetToken(req.body.token);
+    const customer = await prisma.customer.findUnique({ where: { resetTokenHash: tokenHash } });
+    if (!customer || !customer.resetTokenExpiresAt || customer.resetTokenExpiresAt < new Date()) {
+      return next(badRequest("Invalid or expired reset link"));
+    }
+
+    const passwordHash = await bcrypt.hash(req.body.password, 10);
+    await prisma.customer.update({
+      where: { id: customer.id },
+      data: { passwordHash, resetTokenHash: null, resetTokenExpiresAt: null },
+    });
+    res.json({ message: "Password updated. You can now log in." });
   } catch (err) {
     next(err);
   }

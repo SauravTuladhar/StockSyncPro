@@ -89,13 +89,15 @@ model User {
 }
 
 model Customer {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  name         String
-  phone        String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                  String    @id @default(uuid())
+  email               String    @unique
+  passwordHash        String
+  name                String
+  phone               String?
+  resetTokenHash      String?   @unique
+  resetTokenExpiresAt DateTime?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   addresses CustomerAddress[]
   orders    Order[]
@@ -192,15 +194,31 @@ model Product {
   images         ProductImage[]
   reviews        Review[]
   orderItems     OrderItem[]
+  variants       ProductVariant[]
 
   @@index([categoryId])
   @@index([supplierId])
 }
 
-// NOTE: ProductVariant (size/color options) is deliberately deferred to its own
-// later migration - adding it here would force the Stock/StockMovement/OrderItem/
-// SaleItem.variantId + partial-unique-index changes into this migration, which the
-// plan keeps isolated and schema-reviewed on its own (see plan Phase F).
+model ProductVariant {
+  id            String   @id @default(uuid())
+  productId     String
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku           String   @unique
+  barcode       String?  @unique
+  size          String?
+  color         String?
+  priceOverride Decimal? @db.Decimal(10, 2)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+
+  stock          Stock[]
+  stockMovements StockMovement[]
+  orderItems     OrderItem[]
+  saleItems      SaleItem[]
+
+  @@index([productId])
+}
 
 model ProductImage {
   id        String   @id @default(uuid())
@@ -245,32 +263,46 @@ model Batch {
 }
 
 model Stock {
-  id         String   @id @default(uuid())
+  id         String          @id @default(uuid())
   productId  String
-  product    Product  @relation(fields: [productId], references: [id])
+  product    Product         @relation(fields: [productId], references: [id])
+  variantId  String?
+  variant    ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
   locationId String
-  location   Location @relation(fields: [locationId], references: [id])
-  quantity   Int      @default(0)
-  updatedAt  DateTime @updatedAt
+  location   Location        @relation(fields: [locationId], references: [id])
+  quantity   Int             @default(0)
+  updatedAt  DateTime        @updatedAt
 
-  @@unique([productId, locationId])
+  // productId+locationId uniqueness (when variantId IS NULL) and variantId+locationId
+  // uniqueness (when variantId IS NOT NULL) are enforced by two hand-added PARTIAL unique
+  // indexes in this migration's SQL (Stock_no_variant_location_key / Stock_variant_location_key)
+  // - not expressible here since Prisma's schema DSL has no WHERE-clause index syntax, and a
+  // plain @@unique([productId, variantId, locationId]) would not work because Postgres treats
+  // every NULL as distinct. Any FUTURE migration touching this table must be
+  // prisma-schema-reviewer-checked to confirm `prisma migrate dev` hasn't proposed DROPping
+  // either index as spurious drift - they're invisible to Prisma's own schema diff.
+  @@index([productId, locationId])
+  @@index([variantId])
 }
 
 model StockMovement {
-  id          String       @id @default(uuid())
+  id          String          @id @default(uuid())
   productId   String
-  product     Product      @relation(fields: [productId], references: [id])
+  product     Product         @relation(fields: [productId], references: [id])
+  variantId   String?
+  variant     ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
   locationId  String
-  location    Location     @relation(fields: [locationId], references: [id])
+  location    Location        @relation(fields: [locationId], references: [id])
   type        MovementType
   quantity    Int
   reason      String?
-  createdAt   DateTime     @default(now())
+  createdAt   DateTime        @default(now())
   createdById String?
-  createdBy   User?        @relation(fields: [createdById], references: [id])
+  createdBy   User?           @relation(fields: [createdById], references: [id])
 
   @@index([productId, locationId])
   @@index([createdById])
+  @@index([variantId])
 }
 
 model Sale {
@@ -295,17 +327,20 @@ model Sale {
 }
 
 model SaleItem {
-  id        String  @id @default(uuid())
+  id        String          @id @default(uuid())
   saleId    String
-  sale      Sale    @relation(fields: [saleId], references: [id])
+  sale      Sale            @relation(fields: [saleId], references: [id])
   productId String
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product         @relation(fields: [productId], references: [id])
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
   quantity  Int
-  unitPrice Decimal @db.Decimal(10, 2)
-  lineTotal Decimal @db.Decimal(10, 2)
+  unitPrice Decimal         @db.Decimal(10, 2)
+  lineTotal Decimal         @db.Decimal(10, 2)
 
   @@index([saleId])
   @@index([productId])
+  @@index([variantId])
 }
 
 model Order {
@@ -339,17 +374,20 @@ model Order {
 }
 
 model OrderItem {
-  id        String  @id @default(uuid())
+  id        String          @id @default(uuid())
   orderId   String
-  order     Order   @relation(fields: [orderId], references: [id])
+  order     Order           @relation(fields: [orderId], references: [id])
   productId String
-  product   Product @relation(fields: [productId], references: [id])
+  product   Product         @relation(fields: [productId], references: [id])
+  variantId String?
+  variant   ProductVariant? @relation(fields: [variantId], references: [id], onDelete: Restrict)
   quantity  Int
-  unitPrice Decimal @db.Decimal(10, 2)
-  lineTotal Decimal @db.Decimal(10, 2)
+  unitPrice Decimal         @db.Decimal(10, 2)
+  lineTotal Decimal         @db.Decimal(10, 2)
 
   @@index([orderId])
   @@index([productId])
+  @@index([variantId])
 }
 
 model ExpenseCategory {

@@ -10,7 +10,7 @@ import { cancelAndRestock } from "./orders.service";
 // top-level consts declared below it - vi.hoisted() defines them in that same hoisted scope.
 const { tx, prisma } = vi.hoisted(() => {
   const tx = {
-    stock: { findUnique: vi.fn(), upsert: vi.fn() },
+    stock: { updateMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
     stockMovement: { create: vi.fn() },
     coupon: { updateMany: vi.fn() },
     order: { update: vi.fn() },
@@ -56,35 +56,42 @@ describe("cancelAndRestock", () => {
       status: OrderStatus.PENDING,
       locationId: "loc-1",
       items: [
-        { productId: "prod-existing", quantity: 3 },
-        { productId: "prod-new", quantity: 2 },
+        { productId: "prod-existing", variantId: null, quantity: 3 },
+        { productId: "prod-new", variantId: null, quantity: 2 },
       ],
     };
     prisma.order.findUnique.mockResolvedValue(order);
 
-    // prod-existing already has a stock row; prod-new has none yet, exercising the upsert's create branch.
-    tx.stock.findUnique.mockImplementation(({ where }: { where: { productId_locationId: { productId: string } } }) =>
-      where.productId_locationId.productId === "prod-existing" ? Promise.resolve({ quantity: 10 }) : Promise.resolve(null)
+    // prod-existing already has a stock row (the atomic increment matches it); prod-new has
+    // none yet, exercising incrementStock's create branch.
+    tx.stock.updateMany.mockImplementation(({ where }: { where: { productId: string } }) =>
+      Promise.resolve({ count: where.productId === "prod-existing" ? 1 : 0 })
     );
+    tx.stock.findFirst.mockResolvedValue({ id: "stock-existing", quantity: 13 });
+    tx.stock.create.mockResolvedValue({ id: "stock-new", quantity: 2 });
     const cancelledOrder = { ...order, status: OrderStatus.CANCELLED };
     tx.order.update.mockResolvedValue(cancelledOrder);
 
     const result = await cancelAndRestock("order-1", "Cancelled online order ORD-1", "user-1");
 
-    expect(tx.stock.upsert).toHaveBeenCalledWith({
-      where: { productId_locationId: { productId: "prod-existing", locationId: "loc-1" } },
-      update: { quantity: 13 },
-      create: { productId: "prod-existing", locationId: "loc-1", quantity: 3 },
+    expect(tx.stock.updateMany).toHaveBeenCalledWith({
+      where: { productId: "prod-existing", variantId: null, locationId: "loc-1" },
+      data: { quantity: { increment: 3 } },
     });
-    expect(tx.stock.upsert).toHaveBeenCalledWith({
-      where: { productId_locationId: { productId: "prod-new", locationId: "loc-1" } },
-      update: { quantity: 2 },
-      create: { productId: "prod-new", locationId: "loc-1", quantity: 2 },
+    expect(tx.stock.updateMany).toHaveBeenCalledWith({
+      where: { productId: "prod-new", variantId: null, locationId: "loc-1" },
+      data: { quantity: { increment: 2 } },
     });
+    // Only prod-new (whose updateMany matched zero rows) falls through to create a new row.
+    expect(tx.stock.create).toHaveBeenCalledWith({
+      data: { productId: "prod-new", variantId: null, locationId: "loc-1", quantity: 2 },
+    });
+    expect(tx.stock.create).toHaveBeenCalledTimes(1);
 
     expect(tx.stockMovement.create).toHaveBeenCalledWith({
       data: {
         productId: "prod-existing",
+        variantId: null,
         locationId: "loc-1",
         type: MovementType.RETURN,
         quantity: 3,

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
-import { CouponType, OrderPaymentMethod } from "@prisma/client";
+import { CouponType, OrderPaymentMethod, ReviewStatus } from "@prisma/client";
 import { app } from "../../app";
 import { signCustomerToken } from "../../middleware/customerAuth";
 
@@ -21,12 +21,18 @@ const { tx, prisma } = vi.hoisted(() => {
   const prisma = {
     location: { findFirst: vi.fn() },
     coupon: { findUnique: vi.fn() },
+    product: { findUnique: vi.fn() },
+    review: { create: vi.fn() },
+    stock: { findMany: vi.fn() },
     $transaction: vi.fn(async (callback: (tx: unknown) => unknown) => callback(tx)),
   };
   return { tx, prisma };
 });
 
 vi.mock("../../lib/prisma", () => ({ prisma }));
+
+const { sendOrderConfirmationEmail } = vi.hoisted(() => ({ sendOrderConfirmationEmail: vi.fn().mockResolvedValue(undefined) }));
+vi.mock("../email/email.service", () => ({ sendOrderConfirmationEmail }));
 
 // Real (RFC 4122 v4) UUIDs - zod v4's z.string().uuid() checks version/variant bits, so a
 // placeholder like "22222222-2222-2222-2222-222222222222" is no longer accepted.
@@ -46,7 +52,7 @@ describe("POST /api/public/orders", () => {
     vi.clearAllMocks();
     prisma.$transaction.mockImplementation(async (callback: (tx: unknown) => unknown) => callback(tx));
     prisma.location.findFirst.mockResolvedValue({ id: LOCATION_ID, isOnlineFulfillment: true });
-    tx.product.findMany.mockResolvedValue([{ id: PRODUCT_ID, name: "Gadget", price: 15 }]);
+    tx.product.findMany.mockResolvedValue([{ id: PRODUCT_ID, name: "Gadget", price: 15, variants: [] }]);
   });
 
   it("computes the correct subtotal/total for a successful order", async () => {
@@ -67,7 +73,7 @@ describe("POST /api/public/orders", () => {
 
     // Stock is decremented atomically with the insufficient-stock guard in the same UPDATE.
     expect(tx.stock.updateMany).toHaveBeenCalledWith({
-      where: { productId: PRODUCT_ID, locationId: LOCATION_ID, quantity: { gte: 3 } },
+      where: { productId: PRODUCT_ID, variantId: null, locationId: LOCATION_ID, quantity: { gte: 3 } },
       data: { quantity: { decrement: 3 } },
     });
   });
@@ -111,6 +117,18 @@ describe("POST /api/public/orders", () => {
     );
   });
 
+  it("still returns 201 when sending the order confirmation email fails", async () => {
+    tx.stock.updateMany.mockResolvedValue({ count: 1 });
+    tx.order.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+      Promise.resolve({ id: "order-1", ...data })
+    );
+    sendOrderConfirmationEmail.mockRejectedValueOnce(new Error("provider down"));
+
+    const res = await request(app).post("/api/public/orders").send(baseBody);
+
+    expect(res.status).toBe(201);
+  });
+
   it("checks out as a guest when an invalid/expired bearer token is sent (optional auth never fails the request)", async () => {
     tx.stock.updateMany.mockResolvedValue({ count: 1 });
     tx.order.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
@@ -123,6 +141,57 @@ describe("POST /api/public/orders", () => {
     expect(tx.order.create).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ customerId: undefined }) })
     );
+  });
+
+  describe("variant-aware checkout", () => {
+    const VARIANT_ID = "9a1db5b8-5987-4c03-9b80-4eba6ab248e0";
+
+    it("rejects an item missing a variantId for a product that tracks variants", async () => {
+      tx.product.findMany.mockResolvedValue([
+        { id: PRODUCT_ID, name: "Gadget", price: 15, variants: [{ id: VARIANT_ID, priceOverride: null, isActive: true }] },
+      ]);
+
+      const res = await request(app).post("/api/public/orders").send(baseBody);
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain("requires a variant");
+      expect(tx.order.create).not.toHaveBeenCalled();
+    });
+
+    it("rejects a variantId for a product that has no variants", async () => {
+      // tx.product.findMany's default beforeEach mock already returns variants: []
+      const res = await request(app)
+        .post("/api/public/orders")
+        .send({ ...baseBody, items: [{ productId: PRODUCT_ID, variantId: VARIANT_ID, quantity: 3 }] });
+
+      expect(res.status).toBe(400);
+      expect(res.body.error).toContain("does not have variants");
+      expect(tx.order.create).not.toHaveBeenCalled();
+    });
+
+    it("decrements the matching variant's stock row and prices using its override", async () => {
+      tx.product.findMany.mockResolvedValue([
+        { id: PRODUCT_ID, name: "Gadget", price: 15, variants: [{ id: VARIANT_ID, priceOverride: 20, isActive: true }] },
+      ]);
+      tx.stock.updateMany.mockResolvedValue({ count: 1 });
+      tx.order.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: "order-1", ...data })
+      );
+
+      const res = await request(app)
+        .post("/api/public/orders")
+        .send({ ...baseBody, items: [{ productId: PRODUCT_ID, variantId: VARIANT_ID, quantity: 3 }] });
+
+      expect(res.status).toBe(201);
+      // 20 (variant override) * 3 = 60, not 15 (base price) * 3 = 45.
+      expect(tx.order.create).toHaveBeenCalledWith(
+        expect.objectContaining({ data: expect.objectContaining({ subtotal: 60, total: 60 }) })
+      );
+      expect(tx.stock.updateMany).toHaveBeenCalledWith({
+        where: { productId: PRODUCT_ID, variantId: VARIANT_ID, locationId: LOCATION_ID, quantity: { gte: 3 } },
+        data: { quantity: { decrement: 3 } },
+      });
+    });
   });
 
   describe("coupon redemption", () => {
@@ -307,5 +376,116 @@ describe("POST /api/public/coupons/validate", () => {
 
     expect(res.status).toBe(400);
     expect(res.body.error).toContain("minimum order");
+  });
+});
+
+describe("GET /api/public/products/:id", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.stock.findMany.mockResolvedValue([]);
+  });
+
+  it("only includes APPROVED reviews and only averages their ratings", async () => {
+    prisma.product.findUnique.mockResolvedValue({
+      id: PRODUCT_ID,
+      sku: "SKU-1",
+      name: "Gadget",
+      description: null,
+      price: 15,
+      minStock: 0,
+      category: null,
+      images: [],
+      // The mock itself just returns what the (mocked) query would produce for an
+      // APPROVED-only filter - this test is really asserting the route queried with
+      // that filter at all (next test) and shapes the response off whatever comes back.
+      reviews: [{ id: "r1", rating: 5, status: ReviewStatus.APPROVED }],
+      variants: [],
+    });
+
+    const res = await request(app).get(`/api/public/products/${PRODUCT_ID}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.averageRating).toBe(5);
+    expect(res.body.reviews).toHaveLength(1);
+  });
+
+  it("includes each active variant with its own computed stock status", async () => {
+    const variantId = "9a1db5b8-5987-4c03-9b80-4eba6ab248e0";
+    prisma.product.findUnique.mockResolvedValue({
+      id: PRODUCT_ID,
+      sku: "SKU-1",
+      name: "Shirt",
+      description: null,
+      price: 20,
+      minStock: 5,
+      category: null,
+      images: [],
+      reviews: [],
+      variants: [{ id: variantId, sku: "SHIRT-L-RED", size: "L", color: "Red", priceOverride: 22, isActive: true }],
+    });
+    prisma.stock.findMany.mockResolvedValue([{ productId: PRODUCT_ID, variantId, quantity: 3 }]);
+
+    const res = await request(app).get(`/api/public/products/${PRODUCT_ID}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body.variants).toEqual([
+      expect.objectContaining({ id: variantId, sku: "SHIRT-L-RED", stockStatus: "Low Stock" }),
+    ]);
+  });
+
+  it("queries reviews filtered to APPROVED status", async () => {
+    prisma.product.findUnique.mockResolvedValue({
+      id: PRODUCT_ID,
+      sku: "SKU-1",
+      name: "Gadget",
+      description: null,
+      price: 15,
+      minStock: 0,
+      category: null,
+      images: [],
+      reviews: [],
+      variants: [],
+    });
+
+    await request(app).get(`/api/public/products/${PRODUCT_ID}`);
+
+    expect(prisma.product.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({
+        include: expect.objectContaining({
+          reviews: { where: { status: ReviewStatus.APPROVED }, orderBy: { createdAt: "desc" } },
+        }),
+      })
+    );
+  });
+});
+
+describe("POST /api/public/products/:id/reviews", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    prisma.product.findUnique.mockResolvedValue({ id: PRODUCT_ID });
+    prisma.review.create.mockImplementation(({ data }: { data: Record<string, unknown> }) =>
+      Promise.resolve({ id: "review-1", ...data })
+    );
+  });
+
+  it("creates a review with status PENDING", async () => {
+    const res = await request(app)
+      .post(`/api/public/products/${PRODUCT_ID}/reviews`)
+      .send({ customerName: "Jane", rating: 5, comment: "Great!" });
+
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe(ReviewStatus.PENDING);
+    expect(prisma.review.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ productId: PRODUCT_ID, status: ReviewStatus.PENDING }),
+    });
+  });
+
+  it("ignores a client-supplied status and forces PENDING", async () => {
+    const res = await request(app)
+      .post(`/api/public/products/${PRODUCT_ID}/reviews`)
+      .send({ customerName: "Jane", rating: 5, status: ReviewStatus.APPROVED });
+
+    expect(res.status).toBe(201);
+    expect(res.body.status).toBe(ReviewStatus.PENDING);
   });
 });

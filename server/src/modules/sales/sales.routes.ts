@@ -5,6 +5,8 @@ import { prisma } from "../../lib/prisma";
 import { validateBody } from "../../utils/validate";
 import { requireAuth, requireRole } from "../../middleware/auth";
 import { badRequest, notFound } from "../../utils/errors";
+import { incrementStock } from "../../utils/stock";
+import { assertVariantConsistency } from "../../utils/variants";
 
 export const salesRouter = Router();
 salesRouter.use(requireAuth);
@@ -19,6 +21,7 @@ const checkoutSchema = z.object({
     .array(
       z.object({
         productId: z.string().uuid(),
+        variantId: z.string().uuid().optional(),
         quantity: z.number().int().positive(),
       })
     )
@@ -68,15 +71,22 @@ salesRouter.post("/", requireRole(Role.ADMIN, Role.MANAGER, Role.CASHIER), valid
     const { locationId, customerName, discount, tax, paymentMethod, items } = req.body;
 
     const sale = await prisma.$transaction(async (tx) => {
-      const products = await tx.product.findMany({ where: { id: { in: items.map((i: { productId: string }) => i.productId) } } });
+      const products = await tx.product.findMany({
+        where: { id: { in: items.map((i: { productId: string }) => i.productId) } },
+        include: { variants: { where: { isActive: true } } },
+      });
       const productMap = new Map(products.map((p) => [p.id, p]));
 
       let subtotal = 0;
-      const lineItems: { productId: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
+      const lineItems: { productId: string; variantId?: string; quantity: number; unitPrice: number; lineTotal: number }[] = [];
 
-      for (const item of items as { productId: string; quantity: number }[]) {
+      for (const item of items as { productId: string; variantId?: string; quantity: number }[]) {
         const product = productMap.get(item.productId);
         if (!product) throw notFound(`Product ${item.productId}`);
+
+        assertVariantConsistency(product, product.variants.length > 0, item.variantId);
+        const variant = item.variantId ? product.variants.find((v) => v.id === item.variantId) : undefined;
+        if (item.variantId && !variant) throw notFound(`Variant ${item.variantId}`);
 
         // Atomic check-and-decrement: the `quantity: { gte: ... }` guard is evaluated by Postgres
         // as part of the same UPDATE, so concurrent checkouts for the same product/location are
@@ -84,7 +94,7 @@ salesRouter.post("/", requireRole(Role.ADMIN, Role.MANAGER, Role.CASHIER), valid
         // would let two concurrent transactions both see sufficient stock and both decrement,
         // overselling. If the guard fails, updateMany matches zero rows instead of throwing.
         const updated = await tx.stock.updateMany({
-          where: { productId: item.productId, locationId, quantity: { gte: item.quantity } },
+          where: { productId: item.productId, variantId: item.variantId ?? null, locationId, quantity: { gte: item.quantity } },
           data: { quantity: { decrement: item.quantity } },
         });
         if (updated.count === 0) {
@@ -93,6 +103,7 @@ salesRouter.post("/", requireRole(Role.ADMIN, Role.MANAGER, Role.CASHIER), valid
         await tx.stockMovement.create({
           data: {
             productId: item.productId,
+            variantId: item.variantId,
             locationId,
             type: MovementType.SALE,
             quantity: -item.quantity,
@@ -101,10 +112,10 @@ salesRouter.post("/", requireRole(Role.ADMIN, Role.MANAGER, Role.CASHIER), valid
           },
         });
 
-        const unitPrice = Number(product.price);
+        const unitPrice = Number(variant?.priceOverride ?? product.price);
         const lineTotal = unitPrice * item.quantity;
         subtotal += lineTotal;
-        lineItems.push({ productId: item.productId, quantity: item.quantity, unitPrice, lineTotal });
+        lineItems.push({ productId: item.productId, variantId: item.variantId, quantity: item.quantity, unitPrice, lineTotal });
       }
 
       if (discount > subtotal + tax) {
@@ -142,17 +153,11 @@ salesRouter.post("/:id/return", requireRole(Role.ADMIN, Role.MANAGER, Role.CASHI
 
     await prisma.$transaction(async (tx) => {
       for (const item of sale.items) {
-        const stock = await tx.stock.findUnique({
-          where: { productId_locationId: { productId: item.productId, locationId: sale.locationId } },
-        });
-        await tx.stock.upsert({
-          where: { productId_locationId: { productId: item.productId, locationId: sale.locationId } },
-          update: { quantity: (stock?.quantity ?? 0) + item.quantity },
-          create: { productId: item.productId, locationId: sale.locationId, quantity: item.quantity },
-        });
+        await incrementStock(tx, { productId: item.productId, variantId: item.variantId, locationId: sale.locationId }, item.quantity);
         await tx.stockMovement.create({
           data: {
             productId: item.productId,
+            variantId: item.variantId,
             locationId: sale.locationId,
             type: MovementType.RETURN,
             quantity: item.quantity,

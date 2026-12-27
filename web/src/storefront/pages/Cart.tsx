@@ -8,10 +8,10 @@ export default function Cart() {
   const navigate = useNavigate();
   const confirm = useConfirm();
 
-  const onRemove = async (productId: string) => {
+  const onRemove = async (productId: string, variantId?: string | null) => {
     const ok = await confirm({ message: "Remove this item from your cart?", danger: true, confirmLabel: "Remove" });
     if (!ok) return;
-    removeItem(productId);
+    removeItem(productId, variantId);
   };
 
   if (items.length === 0) {
@@ -28,11 +28,11 @@ export default function Cart() {
       <h1>Your Cart</h1>
       <div className="card">
         {items.map((item) => (
-          <div className="cart-row" key={item.productId}>
+          <div className="cart-row" key={`${item.productId}:${item.variantId ?? ""}`}>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
               <img src={item.imageUrl ?? "https://placehold.co/60x60?text=No+Image"} alt="" style={{ width: 50, height: 50, objectFit: "cover", borderRadius: 6 }} />
               <div>
-                <div>{item.name}</div>
+                <div>{item.name}{item.variantLabel ? ` (${item.variantLabel})` : ""}</div>
                 <small>{formatCurrency(item.price)} each</small>
               </div>
             </div>
@@ -41,10 +41,10 @@ export default function Cart() {
                 type="number"
                 min={1}
                 value={item.quantity}
-                onChange={(e) => updateQuantity(item.productId, Number(e.target.value))}
+                onChange={(e) => updateQuantity(item.productId, item.variantId, Number(e.target.value))}
               />
               <strong>{formatCurrency(item.price * item.quantity)}</strong>
-              <button className="danger" onClick={() => onRemove(item.productId)}>Remove</button>
+              <button className="danger" onClick={() => onRemove(item.productId, item.variantId)}>Remove</button>
             </div>
           </div>
         ))}

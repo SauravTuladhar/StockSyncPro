@@ -75,8 +75,9 @@ export default function Product() {
     try {
       await api.post(`/products/${product.id}/reviews`, reviewForm);
       setReviewForm({ customerName: "", rating: 5, comment: "" });
-      load();
-      toast.success("Review submitted");
+      // Not calling load() here - a newly-submitted review is PENDING and won't be in the
+      // (APPROVED-only) response anyway, so a refetch would just look like nothing happened.
+      toast.success("Thanks! Your review is awaiting approval before it appears here.");
     } catch (err: any) {
       const message = err.response?.data?.error ?? "Failed to submit review";
       setReviewError(message);
@@ -135,6 +136,7 @@ export default function Product() {
         {product.reviews.length === 0 && <p>No reviews yet — be the first.</p>}
 
         <h3>Write a review</h3>
+        <p style={{ fontSize: "0.85rem", color: "#666" }}>Reviews are moderated and appear after approval.</p>
         <form onSubmit={submitReview}>
           <label>
             Name

@@ -102,7 +102,7 @@ export default function Checkout() {
         ...form,
         paymentMethod,
         couponCode: appliedCoupon?.code,
-        items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+        items: items.map((i) => ({ productId: i.productId, variantId: i.variantId ?? undefined, quantity: i.quantity })),
       });
 
       if (paymentMethod === "ESEWA" && data.esewaPayment) {
@@ -195,8 +195,8 @@ export default function Checkout() {
         <div className="card">
           <h3>Order Summary</h3>
           {items.map((i) => (
-            <div key={i.productId} style={{ display: "flex", justifyContent: "space-between", padding: "0.3rem 0" }}>
-              <span>{i.name} × {i.quantity}</span>
+            <div key={`${i.productId}:${i.variantId ?? ""}`} style={{ display: "flex", justifyContent: "space-between", padding: "0.3rem 0" }}>
+              <span>{i.name}{i.variantLabel ? ` (${i.variantLabel})` : ""} × {i.quantity}</span>
               <span>{formatCurrency(i.price * i.quantity)}</span>
             </div>
           ))}

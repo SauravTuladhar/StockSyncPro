@@ -1,6 +1,7 @@
 import { MovementType, OrderStatus, PaymentStatus } from "@prisma/client";
 import { prisma } from "../../lib/prisma";
 import { notFound } from "../../utils/errors";
+import { incrementStock } from "../../utils/stock";
 
 /**
  * Cancels a PENDING order and restocks its items, in one transaction.
@@ -14,17 +15,11 @@ export const cancelAndRestock = async (orderId: string, reason: string, userId?:
 
   return prisma.$transaction(async (tx) => {
     for (const item of order.items) {
-      const stock = await tx.stock.findUnique({
-        where: { productId_locationId: { productId: item.productId, locationId: order.locationId } },
-      });
-      await tx.stock.upsert({
-        where: { productId_locationId: { productId: item.productId, locationId: order.locationId } },
-        update: { quantity: (stock?.quantity ?? 0) + item.quantity },
-        create: { productId: item.productId, locationId: order.locationId, quantity: item.quantity },
-      });
+      await incrementStock(tx, { productId: item.productId, variantId: item.variantId, locationId: order.locationId }, item.quantity);
       await tx.stockMovement.create({
         data: {
           productId: item.productId,
+          variantId: item.variantId,
           locationId: order.locationId,
           type: MovementType.RETURN,
           quantity: item.quantity,

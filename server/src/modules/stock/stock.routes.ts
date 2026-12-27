@@ -5,17 +5,18 @@ import { prisma } from "../../lib/prisma";
 import { validateBody } from "../../utils/validate";
 import { requireAuth, requireRole } from "../../middleware/auth";
 import { badRequest } from "../../utils/errors";
+import { findStockRow } from "../../utils/stock";
 
 export const stockRouter = Router();
 stockRouter.use(requireAuth);
 
 stockRouter.get("/", async (req, res, next) => {
   try {
-    const { locationId, lowStock } = req.query as { locationId?: string; lowStock?: string };
+    const { locationId, variantId, lowStock } = req.query as { locationId?: string; variantId?: string; lowStock?: string };
 
     const stock = await prisma.stock.findMany({
-      where: locationId ? { locationId } : undefined,
-      include: { product: true, location: true },
+      where: { ...(locationId ? { locationId } : {}), ...(variantId ? { variantId } : {}) },
+      include: { product: true, location: true, variant: true },
       orderBy: { product: { name: "asc" } },
     });
 
@@ -31,6 +32,7 @@ stockRouter.get("/", async (req, res, next) => {
 
 const adjustSchema = z.object({
   productId: z.string().uuid(),
+  variantId: z.string().uuid().optional(),
   locationId: z.string().uuid(),
   type: z.nativeEnum(MovementType),
   quantity: z.number().int(),
@@ -39,21 +41,19 @@ const adjustSchema = z.object({
 
 stockRouter.post("/adjust", requireRole(Role.ADMIN, Role.MANAGER), validateBody(adjustSchema), async (req, res, next) => {
   try {
-    const { productId, locationId, type, quantity, reason } = req.body;
+    const { productId, variantId, locationId, type, quantity, reason } = req.body;
 
     const result = await prisma.$transaction(async (tx) => {
-      const existing = await tx.stock.findUnique({ where: { productId_locationId: { productId, locationId } } });
+      const existing = await findStockRow(tx, { productId, variantId, locationId });
       const newQuantity = (existing?.quantity ?? 0) + quantity;
       if (newQuantity < 0) throw badRequest("Resulting stock quantity cannot be negative");
 
-      const stock = await tx.stock.upsert({
-        where: { productId_locationId: { productId, locationId } },
-        update: { quantity: newQuantity },
-        create: { productId, locationId, quantity: newQuantity },
-      });
+      const stock = existing
+        ? await tx.stock.update({ where: { id: existing.id }, data: { quantity: newQuantity } })
+        : await tx.stock.create({ data: { productId, variantId: variantId ?? null, locationId, quantity: newQuantity } });
 
       const movement = await tx.stockMovement.create({
-        data: { productId, locationId, type, quantity, reason, createdById: req.user!.id },
+        data: { productId, variantId, locationId, type, quantity, reason, createdById: req.user!.id },
       });
 
       return { stock, movement };

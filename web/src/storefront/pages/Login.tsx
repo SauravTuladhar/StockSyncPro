@@ -49,6 +49,9 @@ export default function Login() {
       <p style={{ marginTop: "1rem" }}>
         New here? <Link to="/signup">Create an account</Link>
       </p>
+      <p>
+        <Link to="/forgot-password">Forgot password?</Link>
+      </p>
     </div>
   );
 }
