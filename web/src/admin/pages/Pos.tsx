@@ -60,9 +60,10 @@ export default function Pos() {
   };
 
   const addByScan = (code: string) => {
-    const match = products.find((p) => p.barcode === code);
+    const trimmed = code.trim();
+    const match = products.find((p) => p.barcode === trimmed);
     if (!match) {
-      setError(`No product matches barcode "${code}"`);
+      setError(`No product matches barcode "${trimmed}"`);
       return;
     }
     addToCart(match);
@@ -135,7 +136,18 @@ export default function Pos() {
               <input placeholder="Scan barcode or search name/SKU" value={barcodeInput} onChange={(e) => setBarcodeInput(e.target.value)} autoFocus />
               <button type="submit">Add</button>
             </form>
-            <button type="button" className="secondary" onClick={() => setScanning(true)}>📷 Scan</button>
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => {
+                // Refetch so a product barcoded moments ago in another tab is scannable
+                // immediately, instead of waiting for the catalog loaded at mount.
+                api.get("/products").then((res) => setProducts(res.data));
+                setScanning(true);
+              }}
+            >
+              📷 Scan
+            </button>
           </div>
 
           <div className="card" style={{ marginTop: "var(--space-4)" }}>

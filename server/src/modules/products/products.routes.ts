@@ -9,9 +9,17 @@ import { notFound } from "../../utils/errors";
 export const productsRouter = Router();
 productsRouter.use(requireAuth);
 
+// Trimmed (and blank-after-trim treated as "no barcode") so a manually-typed barcode (e.g.
+// pasted from a vendor sheet with stray whitespace) can't silently fail to match the same
+// code read back by the camera scanner, whose decoded text never has surrounding whitespace.
+const barcodeField = z
+  .string()
+  .transform((v) => v.trim() || undefined)
+  .optional();
+
 const writeSchema = z.object({
   sku: z.string().min(1),
-  barcode: z.string().optional(),
+  barcode: barcodeField,
   name: z.string().min(1),
   description: z.string().optional(),
   price: z.number().nonnegative(),
