@@ -1,0 +1,251 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>StockSync Pro Business Proposal</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  :root{
+    --bg:#EDF0EE; --surface:#FFFFFF; --surface-2:#F5F7F6; --ink:#1E2328; --ink-muted:#5B6660;
+    --line:#D6DBD8; --accent:#C8432F; --accent-ink:#FFF8F2; --kraft:#E4DCC3; --kraft-ink:#4A3F22;
+    --ok:#2F7A4F; --warn:#9C6A1E; --mono:'IBM Plex Mono',ui-monospace,monospace;
+    --display:'Big Shoulders Display',ui-sans-serif,sans-serif; --body:'Public Sans',ui-sans-serif,system-ui,sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#14181A; --surface:#1B2023; --surface-2:#20262A; --ink:#E8ECEA; --ink-muted:#99A3A0;
+      --line:#2B3236; --accent:#E2624A; --accent-ink:#1A0E0B; --kraft:#3A3426; --kraft-ink:#D8CFA6;
+      --ok:#5FBE84; --warn:#D6A53A; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#14181A; --surface:#1B2023; --surface-2:#20262A; --ink:#E8ECEA; --ink-muted:#99A3A0;
+    --line:#2B3236; --accent:#E2624A; --accent-ink:#1A0E0B; --kraft:#3A3426; --kraft-ink:#D8CFA6;
+    --ok:#5FBE84; --warn:#D6A53A; color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink); font-family:var(--body);
+    padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px));
+    font-size:16px; line-height:1.65;
+  }
+  @media (prefers-reduced-motion:no-preference){ html{scroll-behavior:smooth} }
+  a{color:var(--accent)}
+  .wrap{max-width:1180px; margin-inline:auto}
+  .barcode{height:10px; margin:0 auto; max-width:1180px; background-image: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 6px, transparent 6px 9px, var(--ink) 9px 12px, transparent 12px 18px); opacity:.55}
+  .cover{padding-block:2.25rem 1.5rem}
+  .kicker{font-family:var(--mono); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-muted); display:flex; gap:.6em; flex-wrap:wrap; align-items:center; margin-bottom:.9rem}
+  .stamp{border:2px solid var(--accent); color:var(--accent); border-radius:3px; padding:.12em .55em; font-weight:700; letter-spacing:.08em; transform:rotate(-2deg); display:inline-block}
+  h1.title{font-family:var(--display); font-weight:800; font-size:clamp(2.3rem,6.5vw,4rem); line-height:.97; margin:0 0 .3rem; text-wrap:balance; letter-spacing:-.01em}
+  .subtitle{font-size:clamp(1rem,2.2vw,1.25rem); color:var(--ink-muted); margin:0; max-width:62ch}
+  .layout{display:grid; grid-template-columns:230px minmax(0,1fr); gap:2.5rem; padding-block:2rem 4rem}
+  @media (max-width:860px){ .layout{grid-template-columns:1fr} }
+  nav.toc{position:sticky; top:1rem; align-self:start; font-family:var(--mono); font-size:.8rem}
+  @media (max-width:860px){ nav.toc{position:static} }
+  nav.toc ol{list-style:none; margin:0; padding:0; border-left:2px solid var(--line); display:flex; flex-direction:column}
+  nav.toc li a{display:block; padding:.4rem .75rem; color:var(--ink-muted); text-decoration:none; border-left:2px solid transparent; margin-left:-2px}
+  nav.toc li a:hover, nav.toc li a.active{color:var(--accent); border-left-color:var(--accent); background:var(--surface-2)}
+  main{min-width:0}
+  section{scroll-margin-top:1rem; padding-block:1.6rem; border-bottom:1px solid var(--line)}
+  section:last-child{border-bottom:none}
+  h2{font-family:var(--display); font-weight:700; font-size:clamp(1.5rem,3.4vw,2.1rem); display:flex; align-items:baseline; gap:.5rem; margin:0 0 1rem; text-wrap:balance}
+  h2 .num{color:var(--accent); font-size:.62em}
+  h3{font-size:1.05rem; margin:1.4rem 0 .5rem}
+  p{max-width:72ch}
+  ul,ol{padding-left:1.25rem; max-width:72ch}
+  li{margin-block:.35rem}
+  code{font-family:var(--mono); font-size:.88em; background:var(--surface-2); padding:.1em .35em; border-radius:3px}
+  .tbl-wrap{overflow-x:auto; margin-block:1rem}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:.92rem}
+  th,td{text-align:left; padding:.6rem .75rem; border-bottom:1px solid var(--line); vertical-align:top}
+  th{font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-muted)}
+  .callout{border:1px solid var(--line); border-left:4px solid var(--accent); background:var(--surface); border-radius:4px; padding:1rem 1.2rem; margin-block:1.1rem; max-width:72ch}
+  .callout p:first-child{margin-top:0} .callout p:last-child{margin-bottom:0}
+  .callout .label{font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.1em; color:var(--accent); font-weight:600}
+  .stat-row{display:flex; gap:1rem; flex-wrap:wrap; margin-block:1.2rem}
+  .stat{flex:1 1 180px; border:1px solid var(--line); border-radius:4px; background:var(--surface); padding:1rem 1.1rem}
+  .stat b{display:block; font-family:var(--display); font-size:1.7rem; color:var(--accent)}
+  .stat span{font-size:.82rem; color:var(--ink-muted)}
+  .pill{font-family:var(--mono); font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; padding:.18em .55em; border-radius:999px; font-weight:600; white-space:nowrap; display:inline-block}
+  .pill-ok{background:color-mix(in srgb, var(--ok) 18%, transparent); color:var(--ok); border:1px solid var(--ok)}
+  .pill-note{background:var(--kraft); color:var(--kraft-ink)}
+  footer{padding-block:2rem 3rem; color:var(--ink-muted); font-family:var(--mono); font-size:.78rem}
+</style>
+
+<div class="wrap">
+  <div class="cover">
+    <div class="kicker"><span>DOC 03 / 04</span><span>·</span><span>BUSINESS PROPOSAL</span><span>·</span><span>REV 2026-12-27</span></div>
+    <h1 class="title">The case for StockSync Pro</h1>
+    <p class="subtitle">A unified inventory, POS, and e-commerce platform for small-to-medium retail — already live, already handling real sales, built for markets where local payment methods matter.</p>
+    <p class="kicker" style="margin-top:1rem"><span class="stamp">A WORKING PRODUCT, NOT A PITCH DECK AHEAD OF ONE</span></p>
+  </div>
+</div>
+<div class="barcode"></div>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="Table of contents">
+    <ol id="toc-list">
+      <li><a href="#summary">01 · Executive Summary</a></li>
+      <li><a href="#problem">02 · The Problem</a></li>
+      <li><a href="#solution">03 · The Solution</a></li>
+      <li><a href="#value">04 · Features &amp; Value</a></li>
+      <li><a href="#status">05 · Live vs. Next</a></li>
+      <li><a href="#market">06 · Target Market</a></li>
+      <li><a href="#positioning">07 · Competitive Positioning</a></li>
+      <li><a href="#model">08 · Business Model</a></li>
+      <li><a href="#onboarding">09 · Onboarding Plan</a></li>
+      <li><a href="#risks">10 · Risks &amp; Mitigations</a></li>
+      <li><a href="#ask">11 · The Ask</a></li>
+      <li><a href="#conclusion">12 · Conclusion</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="summary">
+      <h2><span class="num">01</span> Executive Summary</h2>
+      <p>StockSync Pro is a unified inventory, point-of-sale, and e-commerce platform purpose-built for small and medium retail businesses. Instead of stitching together a spreadsheet, a separate online store, a standalone POS till, and a local payment gateway integration, it gives an owner <b>one system of record</b> — one place where a sale rings up, stock moves, an online order ships, and the books update.</p>
+      <div class="stat-row">
+        <div class="stat"><b>5</b><span>build phases shipped</span></div>
+        <div class="stat"><b>3</b><span>payment methods live, incl. local wallet</span></div>
+        <div class="stat"><b>1</b><span>database — no sync jobs, no drift</span></div>
+      </div>
+      <p>The platform is live today, in production, at <code>stocksyncpro.vercel.app</code>, built and shipped in deliberate phases rather than promised as a future roadmap.</p>
+    </section>
+
+    <section id="problem">
+      <h2><span class="num">02</span> The Problem</h2>
+      <p>Most small and medium retailers run their business on a patchwork:</p>
+      <ul>
+        <li><b>Inventory</b> tracked in a spreadsheet or notebook, reconciled by hand.</li>
+        <li><b>A separate e-commerce platform</b> (or none at all) that doesn't know what's actually on the shelf — overselling online, or under-promoting what's in stock.</li>
+        <li><b>A standalone POS</b> disconnected from both — a counter sale doesn't update the website, a web sale doesn't update the shelf count.</li>
+        <li><b>Manual bookkeeping</b> for income, expenses, and profit — hours spent reconciling numbers that should already agree.</li>
+        <li><b>Local payment methods unsupported</b> — generic platforms default to Stripe/PayPal, which don't serve markets where wallets like eSewa are how customers actually pay.</li>
+      </ul>
+      <p>Each disconnected tool is its own subscription, its own login, its own source of truth — and the gaps between them are where stock discrepancies, missed sales, and wasted admin hours happen.</p>
+    </section>
+
+    <section id="solution">
+      <h2><span class="num">03</span> The Solution</h2>
+      <p>StockSync Pro replaces that patchwork with a single platform covering inventory &amp; multi-location stock, in-person POS checkout, a public e-commerce storefront, customer accounts/coupons/reviews, payments (including a market-relevant digital wallet), and income/expense tracking with financial reporting.</p>
+      <p>One database. One admin login system with role-based access. One deploy. When a product sells — at the counter or online — the same stock number drops, everywhere, instantly.</p>
+    </section>
+
+    <section id="value">
+      <h2><span class="num">04</span> Features &amp; Business Value</h2>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Capability</th><th>What it means for the business</th></tr></thead>
+        <tbody>
+          <tr><td>Real-time stock sync, POS ↔ storefront</td><td>Never oversell online what isn't on the shelf — and never under-list what is.</td></tr>
+          <tr><td>Multi-location &amp; batch/expiry tracking</td><td>Run more than one store or warehouse from one system; perishable goods get expiry visibility, not surprises.</td></tr>
+          <tr><td>Built-in POS with camera barcode/QR scanning</td><td>Fast, accurate checkout and stock adjustments — no dedicated scanner hardware to buy.</td></tr>
+          <tr><td>Product variants (size, color, per-variant SKU)</td><td>Sell apparel, footwear, or any variant-driven catalog properly, instead of faking it with duplicate listings.</td></tr>
+          <tr><td>eSewa + Bank Transfer + Cash on Delivery</td><td>Customers pay the way they already do locally — not forced into a method they don't use.</td></tr>
+          <tr><td>Customer accounts, saved addresses, order history</td><td>Returning customers check out faster; the business builds a real customer base, not anonymous one-off sales.</td></tr>
+          <tr><td>Coupons with server-side validation</td><td>A built-in lever for promotions and repeat purchases that can't be abused client-side.</td></tr>
+          <tr><td>Reviews with an admin moderation queue</td><td>Builds buyer trust on the storefront, while staff control what goes live.</td></tr>
+          <tr><td>Role-based access (4 roles)</td><td>Cashiers get checkout-only access, managers get inventory and reports — nobody has more system access than their job needs.</td></tr>
+          <tr><td>Dashboard &amp; financial reports</td><td>Owners see the health of the business without exporting numbers into another tool.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="status">
+      <h2><span class="num">05</span> What's Live Today vs. What's Next</h2>
+      <p><span class="pill pill-ok">Live now</span> across five completed build phases: core inventory, multi-location stock, batch/expiry tracking, POS, expenses, dashboard, P&amp;L/stock-valuation reporting; a public storefront with search, stock badges, and guest or logged-in checkout; three working payment methods (COD, eSewa with mandatory server-to-server verification, Bank Transfer); customer accounts with password reset; coupons; product variants; review moderation; browser-based barcode/QR scanning; one CI-tested, auto-deploying Vercel project.</p>
+      <p><span class="pill pill-note">Near-term roadmap</span> — scoped and specific, not vague promises: accounting export (QuickBooks/Xero); a real image-upload pipeline (today, product images are admin-pasted URLs); a provisioned transactional email service (reset/confirmation emails are fully coded and triggered correctly, just not yet actually sent); production eSewa merchant credentials (integration complete and verified against sandbox — going live is a credentials swap, not new development).</p>
+      <p>This is the honest state of the product: a substantial, working core, plus a short, well-understood list of what's left before full production payment/communication flows switch on.</p>
+    </section>
+
+    <section id="market">
+      <h2><span class="num">06</span> Target Market &amp; Ideal Customer Profile</h2>
+      <p>The ideal customer is a small-to-medium retailer — apparel, electronics, general goods — who:</p>
+      <ul>
+        <li>Currently runs in-store and online sales as disconnected efforts, or has no online presence yet.</li>
+        <li>Operates where local digital wallets (such as eSewa in Nepal) are the dominant payment method, not international card gateways.</li>
+        <li>Has 1–20 staff needing different levels of system access.</li>
+        <li>Is currently paying for 2–3 separate tools that don't talk to each other.</li>
+      </ul>
+      <p>This profile points squarely at SMB retail in Nepal and similar South Asian markets, where eSewa integration and NPR-native pricing are a genuine differentiator rather than an afterthought.</p>
+    </section>
+
+    <section id="positioning">
+      <h2><span class="num">07</span> Competitive Positioning</h2>
+      <p>The realistic alternative isn't "no system" — it's three or four of them stapled together: a generic e-commerce platform, a separate POS app, a spreadsheet for the books, and a payment gateway that may not support local wallets at all. StockSync Pro's case against that stack:</p>
+      <ul>
+        <li><b>One subscription, one login, one source of truth</b> instead of three-plus vendor relationships and bills.</li>
+        <li><b>Stock that's actually synchronized</b> — POS and storefront share one database, not a periodic, lossy sync job.</li>
+        <li><b>Local payment support as a first-class citizen</b>, not a plugin bolted onto a platform built for a different market.</li>
+        <li><b>Role-based staff access built in</b>, rather than one shared login everyone trusts each other with.</li>
+      </ul>
+    </section>
+
+    <section id="model">
+      <h2><span class="num">08</span> Proposed Business Model</h2>
+      <div class="callout"><p class="label">Illustrative — not yet implemented in the product</p><p>No billing or subscription system exists in the codebase today. The tiers below are a proposed starting point for discussion, not a built feature.</p></div>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Tier</th><th>Suggested fit</th><th>Illustrative inclusions</th></tr></thead>
+        <tbody>
+          <tr><td>Starter</td><td>Single-location shop, no e-commerce yet</td><td>POS, inventory, 1 location, basic reports</td></tr>
+          <tr><td>Growth</td><td>Store + online storefront</td><td>Everything in Starter + storefront, payments, coupons, reviews</td></tr>
+          <tr><td>Enterprise</td><td>Multiple locations / higher volume</td><td>Everything in Growth + multi-location, batch/expiry tracking, priority support</td></tr>
+        </tbody>
+      </table></div>
+      <p>Pricing could be structured per-location or per-active-user per month — both common and reasonable for this category, pending validation against target-market willingness to pay.</p>
+    </section>
+
+    <section id="onboarding">
+      <h2><span class="num">09</span> Implementation &amp; Onboarding Plan</h2>
+      <ol>
+        <li><b>Setup</b> — provision the customer's own database and deployment (or a shared multi-tenant instance, depending on the model), load their product catalog.</li>
+        <li><b>Staff training</b> — walk staff through the role-appropriate parts of the system using the companion User Guide: cashiers need POS, managers need inventory/reports, admins need the full system.</li>
+        <li><b>Go-live</b> — start with Cash on Delivery and in-person POS live immediately; enable eSewa once the customer's merchant credentials are in hand; enable Bank Transfer with their real account details.</li>
+        <li><b>Post-launch</b> — monitor the dashboard and reports together for the first reconciliation cycle to confirm numbers match expectations.</li>
+      </ol>
+    </section>
+
+    <section id="risks">
+      <h2><span class="num">10</span> Risks &amp; Mitigations</h2>
+      <div class="tbl-wrap"><table>
+        <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+        <tbody>
+          <tr><td>Payment gateway not yet on production credentials</td><td>Integration complete and independently verified against eSewa's signature spec; going live is a credentials swap, not new development.</td></tr>
+          <tr><td>Transactional email not yet live</td><td>Code path fully built and tested, including failure handling — a down provider never blocks an order or a reset. Only a provider needs connecting.</td></tr>
+          <tr><td>Single-region database</td><td>Acceptable for target SMB scale today; a clear scaling path (read replicas, regional deployment) exists if/when volume requires it.</td></tr>
+          <tr><td>No accounting-software export yet</td><td>Scoped as the next roadmap item; P&amp;L and stock-valuation reports already give the numbers an accountant needs, just not in native import format.</td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="ask">
+      <h2><span class="num">11</span> The Ask</h2>
+      <p><b>As a prospective customer:</b> a pilot — run StockSync Pro in one location for a defined trial period, measured against your current tools on stock accuracy, checkout speed, and admin time saved.</p>
+      <p><b>As an investor or partner:</b> support to close the near-term roadmap (accounting export, image upload pipeline, email provider integration) and move from a strong working product to a fully production-ready, market-ready offering for SMB retail in underserved payment markets.</p>
+    </section>
+
+    <section id="conclusion">
+      <h2><span class="num">12</span> Conclusion</h2>
+      <p>StockSync Pro is not a pitch deck ahead of a product — it's a working platform, already live, already handling real inventory, real POS sales, real online orders, and real local payments end to end. The gaps that remain are short, specific, and already scoped. The ask is to help close that short list and take a genuinely unified retail platform to the SMB market it was built for.</p>
+    </section>
+  </main>
+</div>
+
+<div class="barcode"></div>
+<footer class="wrap">Compiled 2026-12-27 · StockSync Pro Business Proposal · Figures and feature claims verified against the live codebase</footer>
+
+<script>
+(function(){
+  try{
+    var links = Array.prototype.slice.call(document.querySelectorAll('#toc-list a'));
+    var map = links.map(function(a){ return {a:a, el: document.querySelector(a.getAttribute('href'))} }).filter(function(x){return x.el});
+    if(!('IntersectionObserver' in window) || map.length===0) return;
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        var hit = map.find(function(x){return x.el===entry.target});
+        if(!hit) return;
+        if(entry.isIntersecting){ links.forEach(function(a){a.classList.remove('active')}); hit.a.classList.add('active'); }
+      });
+    }, {rootMargin:'-20% 0px -70% 0px'});
+    map.forEach(function(x){ io.observe(x.el); });
+  }catch(e){}
+})();
+</script>

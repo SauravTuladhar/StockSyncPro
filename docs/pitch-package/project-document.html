@@ -1,0 +1,393 @@
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>StockSync Pro Project Document</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+  /* Layout: manifest cover + sticky section-number TOC beside numbered, stamp-labeled sections */
+  :root{
+    --bg:#EDF0EE; --surface:#FFFFFF; --surface-2:#F5F7F6; --ink:#1E2328; --ink-muted:#5B6660;
+    --line:#D6DBD8; --accent:#C8432F; --accent-ink:#FFF8F2; --kraft:#E4DCC3; --kraft-ink:#4A3F22;
+    --ok:#2F7A4F; --warn:#9C6A1E; --mono:'IBM Plex Mono',ui-monospace,monospace;
+    --display:'Big Shoulders Display',ui-sans-serif,sans-serif; --body:'Public Sans',ui-sans-serif,system-ui,sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"]){
+      --bg:#14181A; --surface:#1B2023; --surface-2:#20262A; --ink:#E8ECEA; --ink-muted:#99A3A0;
+      --line:#2B3236; --accent:#E2624A; --accent-ink:#1A0E0B; --kraft:#3A3426; --kraft-ink:#D8CFA6;
+      --ok:#5FBE84; --warn:#D6A53A; color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"]{
+    --bg:#14181A; --surface:#1B2023; --surface-2:#20262A; --ink:#E8ECEA; --ink-muted:#99A3A0;
+    --line:#2B3236; --accent:#E2624A; --accent-ink:#1A0E0B; --kraft:#3A3426; --kraft-ink:#D8CFA6;
+    --ok:#5FBE84; --warn:#D6A53A; color-scheme: dark;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0; background:var(--bg); color:var(--ink); font-family:var(--body);
+    padding-left:max(16px, env(safe-area-inset-left,0px)); padding-right:max(16px, env(safe-area-inset-right,0px));
+    font-size:16px; line-height:1.6;
+  }
+  @media (prefers-reduced-motion:no-preference){ html{scroll-behavior:smooth} }
+  a{color:var(--accent)}
+  .wrap{max-width:1180px; margin-inline:auto}
+  .barcode{
+    height:10px; margin:0 auto; max-width:1180px;
+    background-image: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 5px, var(--ink) 5px 6px, transparent 6px 9px, var(--ink) 9px 12px, transparent 12px 18px);
+    opacity:.55;
+  }
+  .cover{padding-block:2.25rem 1.5rem}
+  .kicker{
+    font-family:var(--mono); font-size:.72rem; letter-spacing:.14em; text-transform:uppercase;
+    color:var(--ink-muted); display:flex; gap:.6em; flex-wrap:wrap; align-items:center; margin-bottom:.9rem;
+  }
+  .stamp{
+    border:2px solid var(--ok); color:var(--ok); border-radius:3px; padding:.12em .55em;
+    font-weight:700; letter-spacing:.08em; transform:rotate(-2deg); display:inline-block;
+  }
+  h1.title{
+    font-family:var(--display); font-weight:800; font-size:clamp(2.4rem,7vw,4.4rem); line-height:.95;
+    margin:0 0 .25rem; text-wrap:balance; letter-spacing:-.01em;
+  }
+  .subtitle{font-size:clamp(1rem,2.4vw,1.3rem); color:var(--ink-muted); margin:0; max-width:52ch}
+  .layout{display:grid; grid-template-columns:230px minmax(0,1fr); gap:2.5rem; padding-block:2rem 4rem}
+  @media (max-width:860px){ .layout{grid-template-columns:1fr} }
+  nav.toc{position:sticky; top:1rem; align-self:start; font-family:var(--mono); font-size:.8rem}
+  @media (max-width:860px){ nav.toc{position:static} }
+  nav.toc ol{list-style:none; margin:0; padding:0; border-left:2px solid var(--line); display:flex; flex-direction:column}
+  nav.toc li a{
+    display:block; padding:.4rem .75rem; color:var(--ink-muted); text-decoration:none; border-left:2px solid transparent; margin-left:-2px;
+  }
+  nav.toc li a:hover, nav.toc li a.active{color:var(--accent); border-left-color:var(--accent); background:var(--surface-2)}
+  main{min-width:0}
+  section{scroll-margin-top:1rem; padding-block:1.6rem; border-bottom:1px solid var(--line)}
+  section:last-child{border-bottom:none}
+  h2{
+    font-family:var(--display); font-weight:700; font-size:clamp(1.5rem,3.4vw,2.1rem); display:flex; align-items:baseline; gap:.5rem;
+    margin:0 0 1rem; text-wrap:balance;
+  }
+  h2 .num{color:var(--accent); font-size:.62em}
+  h3{font-size:1.05rem; margin:1.4rem 0 .5rem}
+  p{max-width:70ch}
+  ul,ol{padding-left:1.25rem; max-width:70ch}
+  li{margin-block:.3rem}
+  code,.mono{font-family:var(--mono); font-size:.88em; background:var(--surface-2); padding:.1em .35em; border-radius:3px}
+  .tbl-wrap{overflow-x:auto; margin-block:1rem}
+  table{border-collapse:collapse; width:100%; min-width:460px; font-size:.92rem}
+  th,td{text-align:left; padding:.55rem .7rem; border-bottom:1px solid var(--line); vertical-align:top}
+  th{font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--ink-muted)}
+  .callout{border:1px solid var(--line); border-left:4px solid var(--accent); background:var(--surface); border-radius:4px; padding:1rem 1.2rem; margin-block:1.1rem; max-width:70ch}
+  .callout p:first-child{margin-top:0}
+  .callout p:last-child{margin-bottom:0}
+  .callout .label{font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.1em; color:var(--accent); font-weight:600}
+  .pill{font-family:var(--mono); font-size:.68rem; text-transform:uppercase; letter-spacing:.06em; padding:.18em .55em; border-radius:999px; font-weight:600; white-space:nowrap}
+  .pill-area{background:var(--kraft); color:var(--kraft-ink)}
+  .pill-ok{background:color-mix(in srgb, var(--ok) 18%, transparent); color:var(--ok); border:1px solid var(--ok)}
+  .pill-warn{background:color-mix(in srgb, var(--warn) 18%, transparent); color:var(--warn); border:1px solid var(--warn)}
+  .area{margin-block:1.3rem}
+  .area > .pill{margin-bottom:.5rem; display:inline-block}
+  .timeline{list-style:none; padding:0; margin:1rem 0; border-left:2px solid var(--line); max-width:72ch}
+  .timeline li{position:relative; padding:0 0 1.1rem 1.1rem}
+  .timeline li::before{content:''; position:absolute; left:-6px; top:.3rem; width:10px; height:10px; border-radius:50%; background:var(--accent)}
+  .timeline b{font-family:var(--mono); font-size:.78rem; color:var(--accent); display:block; margin-bottom:.15rem}
+  .arch{display:flex; flex-wrap:wrap; align-items:center; gap:.75rem; margin:1.4rem 0}
+  .arch .box{flex:1 1 200px; border:1px solid var(--line); background:var(--surface); border-radius:4px; padding:.9rem 1rem}
+  .arch .box b{display:block; font-family:var(--mono); font-size:.72rem; text-transform:uppercase; letter-spacing:.08em; color:var(--accent); margin-bottom:.3rem}
+  .arch .arrow{font-family:var(--mono); color:var(--ink-muted); font-size:1.3rem; flex:0 0 auto}
+  dl.defs dt{font-weight:700; margin-top:.9rem}
+  dl.defs dd{margin:.2rem 0 0; max-width:70ch; color:var(--ink-muted)}
+  dl.defs dd b{color:var(--ink)}
+  footer{padding-block:2rem 3rem; color:var(--ink-muted); font-family:var(--mono); font-size:.78rem}
+</style>
+
+<div class="wrap">
+  <div class="cover">
+    <div class="kicker">
+      <span>DOC 01 / 04</span><span>·</span><span>PROJECT DOCUMENT</span><span>·</span><span>REV 2026-12-27</span>
+    </div>
+    <h1 class="title">StockSync Pro</h1>
+    <p class="subtitle">Unified inventory, POS, and e-commerce platform — architecture, data model, and feature inventory, compiled directly from the source.</p>
+    <p class="kicker" style="margin-top:1rem"><span class="stamp">LIVE IN PRODUCTION</span><span class="mono" style="font-family:var(--mono)">stocksyncpro.vercel.app</span></p>
+  </div>
+</div>
+<div class="barcode"></div>
+
+<div class="wrap layout">
+  <nav class="toc" aria-label="Table of contents">
+    <ol id="toc-list">
+      <li><a href="#summary">01 · Executive Summary</a></li>
+      <li><a href="#origin">02 · Origin &amp; Scope</a></li>
+      <li><a href="#architecture">03 · Architecture</a></li>
+      <li><a href="#data-model">04 · Data Model</a></li>
+      <li><a href="#features">05 · Feature Inventory</a></li>
+      <li><a href="#api">06 · API Surface</a></li>
+      <li><a href="#security">07 · Security Posture</a></li>
+      <li><a href="#testing">08 · Testing &amp; CI</a></li>
+      <li><a href="#deployment">09 · Deployment</a></li>
+      <li><a href="#gaps">10 · Known Gaps</a></li>
+      <li><a href="#roadmap">11 · Roadmap</a></li>
+    </ol>
+  </nav>
+
+  <main>
+    <section id="summary">
+      <h2><span class="num">01</span> Executive Summary</h2>
+      <p>StockSync Pro is a unified inventory management, point-of-sale, and e-commerce platform built for small-to-medium retail businesses — originally scoped against a requirements brief (<code>Req.txt</code>) describing a full enterprise system: ERP-style inventory, mobile barcode scanning, a public storefront, payments, and financial reporting. Rather than build all of that at once, it was developed in deliberately staged phases, each shippable on its own.</p>
+      <p>It is live in production at <code>stocksyncpro.vercel.app</code>, deployed as a single Vercel project with a single Supabase Postgres database behind it. The same codebase serves an <b>admin console</b> (<code>/admin</code>) for inventory, purchasing, POS checkout, order fulfillment, and financial reporting — role-gated for staff — and a <b>public storefront</b> (<code>/</code>) for customers to browse, register, order, pay, and review products.</p>
+      <p>Both surfaces read and write the same <code>Stock</code> table in real time, so an in-store sale and an online order deduct from the same inventory — one of the core promises of the original brief: <em>"inventory levels update on the website in real time."</em></p>
+    </section>
+
+    <section id="origin">
+      <h2><span class="num">02</span> Origin &amp; Scope</h2>
+      <p><code>Req.txt</code> describes an ambitious system: full ERP-grade inventory, a dedicated mobile app for barcode scanning, multiple payment gateways, balance sheets and tax reports, and multi-platform clients. StockSync Pro deliberately narrowed and re-sequenced that vision into web-only phases that each stand on their own.</p>
+      <ol class="timeline">
+        <li><b>Phase 1 — Core</b>Inventory/POS backend + admin web UI: products, categories, suppliers, multi-location stock, batch/lot tracking, POS checkout, expenses, dashboard, P&amp;L and stock-valuation reports, role-based access.</li>
+        <li><b>Phase 2 — Storefront</b>Public e-commerce site built on Phase 1's API: category browsing, live stock-status badges, product detail with images/reviews, guest checkout, guest order lookup.</li>
+        <li><b>Phase 3 — Payments</b>eSewa (Nepal's digital wallet, ePay v2) and manual Bank Transfer added alongside Cash on Delivery at checkout.</li>
+        <li><b>Phase 4 — UI merge</b>The admin dashboard and public storefront — previously two separate frontends — merged into one React app: public site at <code>/</code>, admin console at <code>/admin</code>.</li>
+        <li><b>Phase 5 — Project merge</b>Server and web app merged into one repo-root project: one <code>package.json</code>, one deploy, the Express API wrapped as a root-level <code>api/index.ts</code> serverless function.</li>
+        <li><b>Post-Phase-5</b>UI modernization (toasts, confirm modals, skeleton loaders); customer accounts and coupons; browser-based barcode/QR scanning; product variants, customer password reset, and an admin review-moderation queue.</li>
+      </ol>
+      <div class="callout">
+        <p class="label">Correction to README.md</p>
+        <p>Three items <code>README.md</code> currently lists under "Known gaps / next steps" — no customer accounts, no barcode/QR scanning, no review moderation queue — are <b>already implemented</b>, confirmed directly against the commit history and module code. The README has not yet been updated to reflect this; treat this document as the current source of truth.</p>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2><span class="num">03</span> Architecture</h2>
+      <p><b>Single merged project.</b> One <code>package.json</code> and one <code>node_modules</code> at the repo root cover both halves of the stack: <code>server/src</code> (Express API), <code>server/prisma</code> (schema/migrations/seed), <code>web/src</code> (React frontend, split into <code>admin</code> and <code>storefront</code>), and <code>api/index.ts</code> — a thin Vercel serverless wrapper around the same Express app used locally.</p>
+      <div class="arch">
+        <div class="box"><b>Browser</b>Storefront <code>/</code> &amp; Admin <code>/admin</code> — one React/Vite SPA</div>
+        <div class="arrow">→</div>
+        <div class="box"><b>Vercel</b>Static assets + <code>api/*</code> serverless function wrapping <code>server/src/app.ts</code></div>
+        <div class="arrow">→</div>
+        <div class="box"><b>Supabase</b>Postgres via Prisma — pooled (<code>:6543</code>) for runtime, direct (<code>:5432</code>) for migrations</div>
+      </div>
+      <p><code>vercel.json</code> rewrites <code>/api/*</code> to the serverless function and everything else to <code>index.html</code> for client-side routing. The frontend calls same-origin <code>/api</code> in production; <code>VITE_API_URL</code> only matters locally, where the API runs on <code>:4000</code> and Vite on <code>:5173</code>.</p>
+      <h3>Backend building blocks</h3>
+      <ul>
+        <li><b>Express 4</b> for routing/middleware.</li>
+        <li><b>Prisma 5</b> ORM against Postgres, client generated at <code>postinstall</code> so the serverless function always has one.</li>
+        <li><b>JWT</b> — two separate token/middleware paths for staff and customers (see §07).</li>
+        <li><b>zod 4</b> request-body validation on every mutating route.</li>
+        <li><b>helmet</b> + <b>express-rate-limit</b>.</li>
+      </ul>
+      <h3>Frontend building blocks</h3>
+      <p>React 18, Vite 5, React Router 7, axios.</p>
+    </section>
+
+    <section id="data-model">
+      <h2><span class="num">04</span> Data Model</h2>
+      <p>Everything lives in <code>server/prisma/schema.prisma</code>. In plain English, by area:</p>
+
+      <div class="area"><span class="pill pill-area">Catalog</span>
+        <dl class="defs">
+          <dt>Product</dt><dd>SKU, barcode, name, price, cost, reorder point, min stock, <b>DRAFT</b>/<b>PUBLISHED</b> status, featured flag; belongs to an optional Category and Supplier.</dd>
+          <dt>ProductVariant</dt><dd>A size/color/SKU/barcode variant of a Product, own unique SKU + barcode, optional price override. Cascades on product delete; carries its own stock, movements, sale items, and order items.</dd>
+          <dt>Category</dt><dd>Self-referential hierarchy, unique on <code>(name, parentId)</code>.</dd>
+          <dt>ProductImage</dt><dd>Ordered list of image URLs per product — admin pastes a URL; no upload pipeline.</dd>
+          <dt>Review</dt><dd>Customer name, rating, comment, and a status (<b>PENDING</b>/<b>APPROVED</b>/<b>REJECTED</b>) with an optional moderating User and timestamp.</dd>
+        </dl>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Inventory</span>
+        <dl class="defs">
+          <dt>Location</dt><dd>A warehouse or store, with an <code>isOnlineFulfillment</code> flag marking which one online orders deduct from.</dd>
+          <dt>Stock</dt><dd>Quantity of a Product (optionally a specific Variant) at a Location — the single source of truth both POS and the storefront deduct from.</dd>
+          <dt>StockMovement</dt><dd>Audit trail of every change: receive, sale, adjustment, return.</dd>
+          <dt>Batch</dt><dd>Lot number + expiry date + quantity, for perishable-goods tracking.</dd>
+        </dl>
+      </div>
+
+      <div class="callout">
+        <p class="label">Notable implementation detail</p>
+        <p><code>Stock</code> used to have one plain unique index on <code>(productId, locationId)</code>. Once variants needed their own stock rows at the same location, that stopped being sufficient — Postgres treats every <code>NULL</code> as distinct, so a single <code>UNIQUE(productId, variantId, locationId)</code> would silently allow duplicate variant-less rows. The fix is two hand-written <b>partial</b> unique indexes that Prisma's schema DSL has no syntax for: one scoped <code>WHERE variantId IS NULL</code>, one <code>WHERE variantId IS NOT NULL</code>. Because they're invisible to Prisma's own schema diffing, the schema file carries an explicit warning that any future migration touching <code>Stock</code> needs manual review. The application code that used to <code>upsert</code> on the old composite unique was rewritten to a race-safe "update-then-create, retry on unique violation" pattern instead.</p>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Sales &amp; Orders</span>
+        <dl class="defs">
+          <dt>Sale / SaleItem</dt><dd>An in-person POS transaction: cashier, location, subtotal/discount/tax/total, payment method, status, line items each optionally tied to a variant.</dd>
+          <dt>Order / OrderItem</dt><dd>A storefront order: order number + a separate <code>transactionUuid</code> (for eSewa's signature scheme), optional linked Customer (guest checkout leaves this null), shipping address, optional Coupon, payment method/status, order status, and an <code>esewaRefId</code> once paid.</dd>
+        </dl>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Customers &amp; Commerce</span>
+        <dl class="defs">
+          <dt>Customer</dt><dd>Email/password (bcrypt), name, phone, password-reset fields — <code>resetTokenHash</code> is unique and is <b>never</b> the raw token.</dd>
+          <dt>CustomerAddress</dt><dd>Saved shipping addresses, cascades on customer delete.</dd>
+          <dt>Coupon</dt><dd>Code, type (percent/flat), value, optional minimum order total, max uses/usage counter, expiry, active flag.</dd>
+        </dl>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Staff &amp; Finance</span>
+        <dl class="defs">
+          <dt>User</dt><dd>Staff account with a role — <b>ADMIN</b> / <b>MANAGER</b> / <b>CASHIER</b> / <b>WEBSITE_MANAGER</b> — linked to the sales, movements, expenses, and reviews they created/moderated.</dd>
+          <dt>ExpenseCategory / Expense</dt><dd>Categorized operating costs.</dd>
+        </dl>
+      </div>
+    </section>
+
+    <section id="features">
+      <h2><span class="num">05</span> Feature Inventory</h2>
+
+      <div class="area"><span class="pill pill-area">Core inventory / POS</span>
+        <ul>
+          <li>Full product CRUD, barcode lookup endpoint used for scan-to-add and scan-to-sell.</li>
+          <li>Hierarchical categories, suppliers, multi-location stock.</li>
+          <li>Stock view and manual adjustment with a full movement history.</li>
+          <li>Batch/lot tracking with expiry dates.</li>
+          <li>POS checkout — transactional stock deduction, variant-aware line items, returns.</li>
+          <li>Expenses with categories; Dashboard summary; Profit &amp; Loss and stock-valuation reports.</li>
+          <li>Four staff roles with route-level enforcement.</li>
+        </ul>
+      </div>
+
+      <div class="area"><span class="pill pill-area">E-commerce storefront</span>
+        <ul>
+          <li>Public, unauthenticated API: category tree, product browsing/search with computed stock-status badges, product detail (images, approved reviews only, active variants with their own stock status), guest checkout, guest order lookup.</li>
+          <li>Checkout creates an Order against whichever Location is flagged online-fulfillment, deducting stock the same way POS does.</li>
+          <li>Admin Orders page: view, mark Fulfilled/Cancelled (cancelling restocks), mark Bank Transfer payment received.</li>
+        </ul>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Customer accounts</span>
+        <ul>
+          <li>Register/login (bcrypt + JWT, rate-limited).</li>
+          <li>Self-serve password reset: random token hashed (SHA-256) with a 30-minute expiry, raw token only ever emailed. <code>forgot-password</code> always returns 200 regardless of outcome, to avoid leaking account existence.</li>
+          <li>Profile, full address CRUD, order history.</li>
+          <li>Checkout optionally attaches the logged-in customer without requiring login — guest checkout still works.</li>
+        </ul>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Coupons &amp; variants</span>
+        <ul>
+          <li>Admin coupon CRUD; public validation endpoint plus server-side re-validation and discount computation at order creation, so a coupon can't be forged client-side.</li>
+          <li>Size/color product variants, each with a unique SKU/barcode and optional price override, consistency-checked against the parent product; carried through POS, sales, and orders.</li>
+        </ul>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Reviews &amp; moderation</span>
+        <ul>
+          <li>Customers submit reviews from product pages — created <b>PENDING</b> by default.</li>
+          <li>Admin review queue: list by status, approve/reject, delete. Storefront only ever surfaces approved reviews and only averages their ratings.</li>
+        </ul>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Payments</span>
+        <ul>
+          <li><b>Cash on Delivery</b> — no gateway, order created pending.</li>
+          <li><b>eSewa</b> — signed redirect to eSewa's hosted page; callback signature verified server-side; order only marked paid after an additional mandatory server-to-server status check. Auto-cancels and restocks on failure.</li>
+          <li><b>Bank Transfer</b> — displays bank details + order reference; admin manually marks payment received.</li>
+        </ul>
+      </div>
+
+      <div class="area"><span class="pill pill-area">Barcode / QR scanning</span>
+        <ul>
+          <li>Browser-camera based (<code>@zxing/browser</code>), no native app.</li>
+          <li>Restricted to the formats retail products actually use (QR, EAN-13/8, UPC-A/E, Code 128/39, ITF, Codabar) rather than the library's full default set — both for performance and to avoid a confirmed upstream bug that floods devtools with exceptions per unmatched format per frame.</li>
+          <li>Wired into admin Products (scan-to-add/look-up) and POS (scan-to-sell).</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="api">
+      <h2><span class="num">06</span> API Surface Overview</h2>
+      <p>All routes mount under <code>/api</code> in <code>server/src/app.ts</code>:</p>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Mount</th><th>Module</th><th>Purpose</th></tr></thead>
+          <tbody>
+            <tr><td><code>/api/auth</code></td><td>auth</td><td>Staff login, <code>GET /me</code></td></tr>
+            <tr><td><code>/api/users</code></td><td>users</td><td>Staff user CRUD</td></tr>
+            <tr><td><code>/api/categories</code></td><td>categories</td><td>Category CRUD</td></tr>
+            <tr><td><code>/api/suppliers</code></td><td>suppliers</td><td>Supplier CRUD</td></tr>
+            <tr><td><code>/api/locations</code></td><td>locations</td><td>Location CRUD</td></tr>
+            <tr><td><code>/api/products</code></td><td>products</td><td>Product CRUD, barcode lookup, images, variants</td></tr>
+            <tr><td><code>/api/stock</code></td><td>stock</td><td>Stock listing, adjustment, movement history</td></tr>
+            <tr><td><code>/api/batches</code></td><td>batches</td><td>Batch/lot CRUD</td></tr>
+            <tr><td><code>/api/sales</code></td><td>sales</td><td>POS checkout, sale lookup, returns</td></tr>
+            <tr><td><code>/api/expenses</code></td><td>expenses</td><td>Expense + category CRUD</td></tr>
+            <tr><td><code>/api/dashboard</code></td><td>dashboard</td><td>Summary metrics</td></tr>
+            <tr><td><code>/api/reports</code></td><td>reports</td><td>Profit &amp; Loss, stock valuation</td></tr>
+            <tr><td><code>/api/public</code></td><td>public</td><td>Unauthenticated storefront API: categories, products, reviews, coupon validation, checkout, eSewa callbacks, guest order lookup</td></tr>
+            <tr><td><code>/api/orders</code></td><td>orders</td><td>Admin order listing/lookup, status + payment-status updates</td></tr>
+            <tr><td><code>/api/customers</code></td><td>customers</td><td>Register/login/forgot-password/reset-password, profile, addresses, order history</td></tr>
+            <tr><td><code>/api/coupons</code></td><td>coupons</td><td>Admin coupon CRUD</td></tr>
+            <tr><td><code>/api/reviews</code></td><td>reviews</td><td>Admin review moderation queue</td></tr>
+            <tr><td><code>/api/health</code></td><td>—</td><td>Liveness check, unauthenticated</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="security">
+      <h2><span class="num">07</span> Security Posture</h2>
+      <dl class="defs">
+        <dt>Two separate auth systems</dt><dd>Staff JWTs and customer JWTs use distinct middleware, so a customer token can never be used against admin routes or vice versa.</dd>
+        <dt>Password storage</dt><dd>bcrypt for both staff and customer passwords — never plaintext, never reversible.</dd>
+        <dt>Password-reset tokens</dt><dd>The raw token is only ever emailed, never stored; the database holds a SHA-256 hash plus a 30-minute expiry.</dd>
+        <dt>eSewa callback verification</dt><dd>HMAC-SHA256 signature check over exactly eSewa's signed fields, timing-safe comparison, plus a mandatory server-to-server status check before ever marking an order paid — the callback is never trusted alone.</dd>
+        <dt>Rate limiting</dt><dd>A global ceiling on all of <code>/api</code>, plus tighter dedicated limiters on staff login and all customer auth endpoints.</dd>
+        <dt>Headers &amp; validation</dt><dd>helmet security headers enabled (CSP deliberately deferred, documented in code); every mutating route validates its body via zod before touching the database.</dd>
+        <dt>Role enforcement</dt><dd>Server-side middleware gates writes at the route layer, not just hidden in the UI.</dd>
+      </dl>
+    </section>
+
+    <section id="testing">
+      <h2><span class="num">08</span> Testing &amp; CI</h2>
+      <p>Vitest covers unit and integration tests, one file alongside most route/utility modules; route tests use <code>supertest</code> against the real Express app with a mocked Prisma client. GitHub Actions CI runs on every push/PR to <code>main</code>: <code>npm ci</code> → typecheck (server + web) → <code>npm test</code> → <code>npm run build</code> — deliberately never touching a real database.</p>
+    </section>
+
+    <section id="deployment">
+      <h2><span class="num">09</span> Deployment</h2>
+      <p>One Vercel project, root directory <code>.</code>. Vercel's GitHub integration auto-deploys on every push to <code>main</code> — there is no separate manual <code>vercel deploy</code> step for application code. Database migrations are a separate, manual step: <code>npx prisma migrate deploy</code> before/alongside a schema-changing deploy — <code>migrate dev</code> must never run against production.</p>
+    </section>
+
+    <section id="gaps">
+      <h2><span class="num">10</span> Known Gaps / Honest Limitations</h2>
+      <p>Checked directly against the current code, not just README prose:</p>
+      <p>
+        <span class="pill pill-warn">NOT STARTED</span> Accounting export (QuickBooks/Xero).<br>
+        <span class="pill pill-warn">SANDBOX</span> eSewa runs on UAT credentials by default; going live needs real merchant credentials.<br>
+        <span class="pill pill-warn">PLACEHOLDER</span> Bank Transfer details are env-var placeholders pending real account info.<br>
+        <span class="pill pill-warn">MANUAL</span> Product images are admin-pasted URLs — no upload pipeline to object storage.<br>
+        <span class="pill pill-warn">STUBBED</span> Email delivery — <code>sendEmail</code> throws by design; failures are caught and logged so requests still succeed, but no reset/confirmation email actually reaches anyone yet.
+      </p>
+      <p>By deliberate design, not oversight: custom JWT auth rather than Supabase Auth/RLS. A moderate, dev-server-only <code>esbuild</code> advisory in <code>web/</code>'s audit requires a breaking Vite 8 upgrade not taken — production builds are unaffected.</p>
+    </section>
+
+    <section id="roadmap">
+      <h2><span class="num">11</span> Roadmap / What's Next</h2>
+      <ul>
+        <li>Accounting export (QuickBooks/Xero) — not yet started.</li>
+        <li>A provisioned transactional email provider, to turn the already-built password-reset and order-confirmation flows from stubs into real delivery.</li>
+        <li>Real eSewa production credentials and a live checkout run-through.</li>
+        <li>Product image upload pipeline (e.g. to Supabase Storage), replacing paste-a-URL.</li>
+        <li>Continued refinement of barcode/QR scanning now that the first reliability pass has landed.</li>
+      </ul>
+    </section>
+  </main>
+</div>
+
+<div class="barcode"></div>
+<footer class="wrap">Compiled 2026-12-27 · StockSync Pro Project Document · Source-verified against the live repository</footer>
+
+<script>
+(function(){
+  try{
+    var links = Array.prototype.slice.call(document.querySelectorAll('#toc-list a'));
+    var map = links.map(function(a){ return {a:a, el: document.querySelector(a.getAttribute('href'))} }).filter(function(x){return x.el});
+    if(!('IntersectionObserver' in window) || map.length===0) return;
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        var hit = map.find(function(x){return x.el===entry.target});
+        if(!hit) return;
+        if(entry.isIntersecting){ links.forEach(function(a){a.classList.remove('active')}); hit.a.classList.add('active'); }
+      });
+    }, {rootMargin:'-20% 0px -70% 0px'});
+    map.forEach(function(x){ io.observe(x.el); });
+  }catch(e){}
+})();
+</script>
