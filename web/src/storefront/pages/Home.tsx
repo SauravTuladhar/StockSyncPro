@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { Tag, PackageSearch } from "lucide-react";
 import { api } from "../api/client";
 import { formatCurrency } from "../../lib/currency";
 import { SkeletonCard } from "../../lib/skeleton";
+import { ProductImage } from "../../lib/ProductImage";
 
 interface Category { id: string; name: string; children: Category[] }
 interface Product {
@@ -52,7 +54,7 @@ export default function Home() {
           <div className="category-grid" style={{ marginBottom: "var(--space-8)" }}>
             {categories.map((c) => (
               <Link key={c.id} to={`/category/${c.id}`} className="category-card">
-                {c.name}
+                <Tag size={15} /> {c.name}
               </Link>
             ))}
           </div>
@@ -66,7 +68,7 @@ export default function Home() {
         {products !== null &&
           products.map((p) => (
             <Link key={p.id} to={`/product/${p.id}`} className="product-card">
-              <img src={p.primaryImage ?? "https://placehold.co/300x300?text=No+Image"} alt={p.name} />
+              <ProductImage src={p.primaryImage} alt={p.name} />
               <div className="body">
                 <p className="name">{p.name}</p>
                 <p className="price">{formatCurrency(p.price)}</p>
@@ -74,7 +76,12 @@ export default function Home() {
               </div>
             </Link>
           ))}
-        {products !== null && products.length === 0 && <p>No products yet.</p>}
+        {products !== null && products.length === 0 && (
+          <div className="empty-state">
+            <PackageSearch size={32} />
+            No products yet.
+          </div>
+        )}
       </div>
     </div>
   );

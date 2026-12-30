@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router-dom";
+import { ShoppingCart, User } from "lucide-react";
 import "./storefront.css";
 import { CartProvider, useCart } from "./context/CartContext";
 import { CustomerAuthProvider, useCustomerAuth } from "./context/CustomerAuthContext";
@@ -32,8 +33,12 @@ function Header() {
       <form onSubmit={onSearch}>
         <input type="search" placeholder="Search products…" value={search} onChange={(e) => setSearch(e.target.value)} />
       </form>
-      <Link to="/account" className="cart-link">{customer ? `👤 ${customer.name.split(" ")[0]}` : "👤 Log In"}</Link>
-      <Link to="/cart" className="cart-link">🛒 Cart ({count})</Link>
+      <Link to="/account" className="cart-link">
+        <User size={16} /> {customer ? customer.name.split(" ")[0] : "Log In"}
+      </Link>
+      <Link to="/cart" className="cart-link">
+        <ShoppingCart size={16} /> Cart ({count})
+      </Link>
     </header>
   );
 }

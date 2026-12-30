@@ -1,7 +1,36 @@
 import { useEffect, useState } from "react";
+import { Wallet, Receipt, AlertTriangle, Clock, ClipboardList, LucideIcon } from "lucide-react";
 import { api } from "../api/client";
 import { formatCurrency } from "../../lib/currency";
 import { SkeletonCard } from "../../lib/skeleton";
+
+type Tone = "primary" | "success" | "danger" | "warning" | "accent";
+
+function StatCard({
+  label,
+  value,
+  icon: Icon,
+  tone,
+  urgent,
+}: {
+  label: string;
+  value: string | number;
+  icon: LucideIcon;
+  tone: Tone;
+  urgent?: boolean;
+}) {
+  return (
+    <div className={`card stat-card tone-${tone}${urgent ? " urgent" : ""}`}>
+      <div className="stat-icon">
+        <Icon size={18} />
+      </div>
+      <div>
+        <div className="stat-label">{label}</div>
+        <div className="stat">{value}</div>
+      </div>
+    </div>
+  );
+}
 
 interface Summary {
   totalSalesToday: number;
@@ -35,26 +64,29 @@ export default function Dashboard() {
         )}
         {summary && (
           <>
-            <div className="card">
-              <div className="stat-label">Sales Today</div>
-              <div className="stat">{formatCurrency(summary.totalSalesToday)}</div>
-            </div>
-            <div className="card">
-              <div className="stat-label">Transactions Today</div>
-              <div className="stat">{summary.transactionCountToday}</div>
-            </div>
-            <div className="card">
-              <div className="stat-label">Low Stock Items</div>
-              <div className="stat">{summary.lowStockAlerts.length}</div>
-            </div>
-            <div className="card">
-              <div className="stat-label">Expiring Soon</div>
-              <div className="stat">{summary.expiringBatches.length}</div>
-            </div>
-            <div className="card">
-              <div className="stat-label">Pending Online Orders</div>
-              <div className="stat">{summary.pendingOnlineOrders}</div>
-            </div>
+            <StatCard label="Sales Today" value={formatCurrency(summary.totalSalesToday)} icon={Wallet} tone="success" />
+            <StatCard label="Transactions Today" value={summary.transactionCountToday} icon={Receipt} tone="primary" />
+            <StatCard
+              label="Low Stock Items"
+              value={summary.lowStockAlerts.length}
+              icon={AlertTriangle}
+              tone="danger"
+              urgent={summary.lowStockAlerts.length > 0}
+            />
+            <StatCard
+              label="Expiring Soon"
+              value={summary.expiringBatches.length}
+              icon={Clock}
+              tone="warning"
+              urgent={summary.expiringBatches.length > 0}
+            />
+            <StatCard
+              label="Pending Online Orders"
+              value={summary.pendingOnlineOrders}
+              icon={ClipboardList}
+              tone="accent"
+              urgent={summary.pendingOnlineOrders > 0}
+            />
           </>
         )}
       </div>

@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
+import { Camera, ShoppingCart } from "lucide-react";
 import { api } from "../api/client";
 import BarcodeScanner from "../components/BarcodeScanner";
 import { formatCurrency } from "../../lib/currency";
@@ -169,7 +170,7 @@ export default function Pos() {
                 setScanning(true);
               }}
             >
-              📷 Scan
+              <Camera size={15} /> Scan
             </button>
           </div>
 
@@ -237,7 +238,11 @@ export default function Pos() {
                   </span>
                 </li>
               ))}
-              {cart.length === 0 && <li>Cart is empty</li>}
+              {cart.length === 0 && (
+                <li style={{ display: "flex", alignItems: "center", gap: "0.5rem", color: "var(--color-text-muted)" }}>
+                  <ShoppingCart size={16} /> Cart is empty
+                </li>
+              )}
             </ul>
 
             <div className="inline" style={{ marginTop: "var(--space-2)" }}>

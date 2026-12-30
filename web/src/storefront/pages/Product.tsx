@@ -5,16 +5,17 @@ import { useCart } from "../context/CartContext";
 import { formatCurrency } from "../../lib/currency";
 import { Skeleton, SkeletonText } from "../../lib/skeleton";
 import { useToast } from "../../lib/toast";
+import { ProductImage } from "../../lib/ProductImage";
 
 interface Review { id: string; customerName: string; rating: number; comment?: string | null; createdAt: string }
-interface ProductImage { id: string; url: string }
+interface ProductImageRecord { id: string; url: string }
 interface ProductDetail {
   id: string;
   name: string;
   description?: string | null;
   price: string;
   category?: { id: string; name: string } | null;
-  images: ProductImage[];
+  images: ProductImageRecord[];
   reviews: Review[];
   averageRating: number | null;
   stockStatus: "In Stock" | "Low Stock" | "Out of Stock";
@@ -101,7 +102,7 @@ export default function Product() {
 
       <div className="product-detail">
         <div>
-          <img className="main" src={activeImage ?? "https://placehold.co/400x400?text=No+Image"} alt={product.name} />
+          <ProductImage className="main" src={activeImage} alt={product.name} />
           {product.images.length > 1 && (
             <div className="thumbs">
               {product.images.map((img) => (

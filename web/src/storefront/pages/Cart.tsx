@@ -1,7 +1,9 @@
 import { Link, useNavigate } from "react-router-dom";
+import { ShoppingBag } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { formatCurrency } from "../../lib/currency";
 import { useConfirm } from "../../lib/confirm";
+import { ProductImage } from "../../lib/ProductImage";
 
 export default function Cart() {
   const { items, updateQuantity, removeItem, subtotal } = useCart();
@@ -18,7 +20,11 @@ export default function Cart() {
     return (
       <div className="fade-in">
         <h1>Your Cart</h1>
-        <p>Your cart is empty. <Link to="/">Continue shopping</Link>.</p>
+        <div className="empty-state">
+          <ShoppingBag size={32} />
+          Your cart is empty.
+          <Link to="/">Continue shopping</Link>
+        </div>
       </div>
     );
   }
@@ -30,7 +36,7 @@ export default function Cart() {
         {items.map((item) => (
           <div className="cart-row" key={`${item.productId}:${item.variantId ?? ""}`}>
             <div style={{ display: "flex", alignItems: "center", gap: "var(--space-3)" }}>
-              <img src={item.imageUrl ?? "https://placehold.co/60x60?text=No+Image"} alt="" style={{ width: 50, height: 50, objectFit: "cover", borderRadius: 6 }} />
+              <ProductImage className="cart-thumb" src={item.imageUrl} alt="" />
               <div>
                 <div>{item.name}{item.variantLabel ? ` (${item.variantLabel})` : ""}</div>
                 <small>{formatCurrency(item.price)} each</small>
